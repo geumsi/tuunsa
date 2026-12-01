@@ -140,7 +140,7 @@ function ogSvg(cfg, n){
 
 function outputs(cfg){
   const url = cfg.SITE_URL, name = SITE.name(cfg);
-  const flags = {contact: !!SITE.contact(cfg), ads: adsOn(cfg), adsense: adsOn(cfg) && cfg.ADS.provider === "adsense", adfit: adsOn(cfg) && cfg.ADS.provider === "adfit"};
+  const flags = {contact: !!SITE.contact(cfg), nocontact: !SITE.contact(cfg), ads: adsOn(cfg), adsense: adsOn(cfg) && cfg.ADS.provider === "adsense", adfit: adsOn(cfg) && cfg.ADS.provider === "adfit"};
   const vars = {NAME: esc(name), OWNER: esc(SITE.owner(cfg)), OWNER_EUL: SITE.josa(SITE.owner(cfg), "을", "를"), URL: esc(url), CONTACT: SITE.contactHtml(cfg),
     DATE: /^\d{4}-\d{2}-\d{2}$/.test(cfg.POLICY_DATE || "") ? esc(cfg.POLICY_DATE) : "게시일(확정 전)",
     ADNAME: flags.ads ? esc(AD_NAMES[cfg.ADS.provider]) : ""};

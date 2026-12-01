@@ -238,7 +238,7 @@ function renderHome(){
       ${areas.length > 1 ? `<button class="btn block subj-all" data-subj="${esc(s.n)}">${T(`${esc(s.name)} 전체 ${qn}문제 풀기`, `${esc(label)} 전체 ${qn}건`)}</button>` : ""}
     </section>`;
   });
-  h += `<p class="foot">${T(`출처: 공개된 법령·규정과 일반 금융 지식을 바탕으로 직접 작성한 연습문제이며, 실제 기출문제가 아닙니다. 2026년 세법·시험 변경사항을 반영했습니다.
+  h += `<p class="foot">${T(`출처: 공개된 법령·규정과 공식 자료를 바탕으로, 시중 수험 자료에서 확인한 출제 범위를 참고해 운영자가 직접 새로 작성한 연습문제입니다. 실제 기출문제가 아니며, 다른 교재나 문제집의 문제·보기·해설 문장을 옮기지 않았습니다. 2026년 법령 기준으로 확인했습니다.
     시험 구성과 합격 기준(과목별 40% 이상, 전체 70% 이상)은 한국금융투자협회 공지를 기준으로 합니다.
     최종 확인은 <a href="https://license.kofia.or.kr" target="_blank" rel="noopener">금융투자협회 자격시험센터</a>에서 하세요.<br>`, "")}
     <button class="linkbtn" id="reset">${T("학습 기록 모두 지우기", "기록 모두 지우기")}</button></p>`;

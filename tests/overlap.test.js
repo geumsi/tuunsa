@@ -15,8 +15,8 @@ test("검출: 해설·보기별 해설 칸·계산기 키 순서에서 원문과
   const rows = r.hits.map(h => `${h.id}|${h.field}|${h.file}`);
   assert.deepStrictEqual(rows, [
     "s1_tax_001|explain|교안A.txt",
-    "s1_tax_001|choiceNotes[1].theory|" + path.join("sub", "기출B.txt"),
-    "s1_tax_c01|calc.steps[0]|" + path.join("sub", "기출B.txt")
+    "s1_tax_001|choiceNotes[1].theory|" + path.join("sub", "문제집B.txt"),
+    "s1_tax_c01|calc.steps[0]|" + path.join("sub", "문제집B.txt")
   ]);
   assert.strictEqual(r.hits[0].text, "증권거래세는, 주권을 유상으로 양도할 때 그 양도가액에 대하여 부과하는 국세", "이어진 구간은 한 건, 데이터 쪽 원래 글로 보여 준다");
 });
