@@ -12,3 +12,10 @@ kb/
 scratchpad/
 !tests/fixtures/overlap/src/
 
+# 디자인 도구 로컬 파일(보안 3차 L5). config.json·design.json·surfaces/ 는 커밋 대상
+.impeccable/hook.cache.json
+.impeccable/hook.pending.json
+.impeccable/config.local.json
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
