@@ -91,6 +91,22 @@ h2{font-size:1.15rem;margin:0;font-weight:800;letter-spacing:-.01em}
 .ox{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .oxbtn{min-height:84px;border-radius:14px;border:2px solid var(--line);background:var(--surface);font-size:2.2rem;font-weight:800;display:grid;place-items:center;line-height:1}
 .oxbtn small{display:block;font-size:.75rem;font-weight:500;color:var(--muted);margin-top:4px}
+/* OX 버튼: O는 초록(--good), X는 빨강(--bad). 엄지가 닿도록 최소 높이 56px 이상(기본 84px) */
+.oxbtn[data-ox="1"]{color:var(--good)}
+.oxbtn[data-ox="0"]{color:var(--bad)}
+.streak{font-size:.78rem;font-weight:700;color:var(--muted);padding:2px 8px;border-radius:99px;background:var(--surface2)}
+.streak.on{color:var(--good);background:var(--good-soft)}
+.oxsum{margin:0;font-weight:700}
+.oxsum .good{color:var(--good)}
+.oxsum .bad{color:var(--bad)}
+.tag.oxtag{--c:var(--accent);margin-left:6px}
+.segs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.seg{position:relative}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:.9rem}
+.seg input:checked+span{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+.seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.area.off{opacity:.5;cursor:default}
 .choices{display:grid;gap:8px}
 .choice{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:12px 14px;border-radius:12px;border:2px solid var(--line-strong);background:var(--surface);font-size:.97rem;line-height:1.5;min-height:52px}
 .choice .n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-size:.8rem;font-weight:800;margin-top:1px}
@@ -170,11 +186,12 @@ table.sc td.num,table.sc th.num{text-align:right;font-variant-numeric:tabular-nu
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:.88rem;z-index:20}
 
 /* tabs */
-.tabs{position:sticky;top:60px;z-index:4;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin:0 0 8px;border-radius:12px;background:var(--surface2)}
+.tabs{position:sticky;top:60px;z-index:4;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;margin:0 0 8px;border-radius:12px;background:var(--surface2)}
 .tabs a{display:block;text-align:center;padding:11px 4px;border-radius:9px;font-size:.88rem;font-weight:700;color:var(--muted);text-decoration:none}
 .tabs a.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+@media (max-width:400px){.tabs a{font-size:.78rem;padding:11px 2px;word-break:keep-all}}
 .links2{display:grid;gap:8px;margin:0 0 6px}
-@media (min-width:560px){.links2{grid-template-columns:1fr 1fr}}
+@media (min-width:560px){.links2{grid-template-columns:repeat(3,1fr)}}
 .linkcard{display:grid;gap:2px;padding:14px;text-decoration:none;color:inherit;border-left:4px solid var(--warn)}
 .linkcard span{font-size:.8rem;color:var(--muted)}
 .calc h4,.gsec h4{margin:8px 0 4px;font-size:.8rem;color:var(--muted)}
@@ -392,6 +409,14 @@ body.covered{overflow:hidden}
 /* 공식 줄 아래 변수 풀이(vars) */
 .vleg{margin:2px 0 8px;font-size:.78rem;line-height:1.55;color:var(--muted);overflow-wrap:anywhere}
 li .vleg{margin:2px 0 4px}
+
+/* 정적 문제 페이지: 해설 섹션 제목은 h2, 계산기 꿀팁 소제목은 h3(문제 h1 아래 제목 단계를 건너뛰지 않게). 앱의 h3·h4와 같은 모양 */
+.explain h2{margin:0 0 6px;font-size:.85rem;color:var(--muted);font-weight:700;letter-spacing:normal}
+.explain .practice h2{margin:0 0 4px;color:var(--c, var(--muted))}
+.explain .calc h2{margin:0 0 6px;color:var(--warn)}
+.explain .memo h2{margin:0 0 2px;color:var(--accent)}
+.explain .concept h2{margin:0 0 4px;color:var(--accent)}
+.explain .calc h3.sub{margin:8px 0 4px;font-size:.8rem;color:var(--muted)}
 
 /* 정적 문제 페이지: 해설 섹션 제목은 h2, 계산기 꿀팁 소제목은 h3(문제 h1 아래 제목 단계를 건너뛰지 않게). 앱의 h3·h4와 같은 모양 */
 .explain h2{margin:0 0 6px;font-size:.85rem;color:var(--muted);font-weight:700;letter-spacing:normal}
