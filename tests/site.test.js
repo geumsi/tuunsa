@@ -144,3 +144,13 @@ test("앱 하단 출처 문구: 법률팀 수정안", () => {
   const v = text(boot({}).view());
   assert.ok(v.includes("출처: 공개된 법령·규정과 공식 자료를 바탕으로, 시중 수험 자료에서 확인한 출제 범위를 참고해 운영자가 직접 새로 작성한 연습문제입니다. 실제 기출문제가 아니며, 다른 교재나 문제집의 문제·보기·해설 문장을 옮기지 않았습니다. 2026년 법령 기준으로 확인했습니다."));
 });
+
+test("개인정보처리방침: 글꼴 제공자 조항 삭제(법률팀 10-4), Google Fonts 문구가 privacy·index·style에 없다", () => {
+  ["privacy.html", "index.html", "style.css"].forEach(f => assert.ok(!fs.readFileSync(path.join(ROOT, f), "utf8").includes("Google Fonts"), f));
+  const cfg = loadConfig(), off = outputs(Object.assign({}, cfg, {ADS:{provider:null}}))["privacy.html"];
+  assert.ok(off.includes("방문 일시 (호스팅 사업자가 수집합니다. 제8조 참고)") && off.includes("<li>호스팅 사업자가 수집하는 정보: 해당 사업자의 처리방침에서"));
+  assert.ok(!/글꼴/.test(off));
+  const on = outputs(Object.assign({}, cfg, {ADS:{provider:"adsense", client:"ca-pub-1234567890123456", slots:{}}}))["privacy.html"];
+  assert.ok(on.includes("(호스팅 사업자와 광고 사업자가 각자 수집합니다. 제8조 참고)") && on.includes("호스팅·광고 사업자가 수집하는 정보: 각 사업자의"));
+  assert.ok(on.includes("<h3>3. 광고 쿠키") && on.includes("<h3>4. 맞춤형 광고 거부 방법</h3>") && on.includes("<h3>5. 유럽경제지역"));
+});
