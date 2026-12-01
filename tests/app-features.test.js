@@ -222,3 +222,17 @@ test("실제 데이터: 암기 공식 줄 아래에 용어집 약어 뜻이 범�
   const v = app.view(), memo = v.slice(v.indexOf('class="memo"'));
   assert.deepStrictEqual(legs(memo.slice(0, memo.indexOf("</ul>"))), want(q, q.memo), q.id);
 });
+test("실제 용어집: 영역마다 뜻이 다른 약어(IR 정보비율, IRP 연금·이자율 등가 조건), EC는 데이터 표기(European Community)와 같다", () => {
+  const leg = (area, line) => R.makeVars(null, GL, area).section().line(line);
+  ["s3_perf", "s3_equity"].forEach(a => assert.ok(leg(a, "IR = (Rp − Rb) ÷ 추적오차").includes("IR: 정보비율"), a));
+  ["s3_deriv", "s2_global"].forEach(a => assert.ok(leg(a, "F = S × IRP").includes("IRP: 이자율 등가 조건"), a));
+  ["s1_product", "s1_tax", "s0_2026"].forEach(a => assert.ok(leg(a, "한도 = 연금저축 + IRP").includes("IRP: 개인형 퇴직연금"), a));
+  assert.strictEqual(GL.EC.full, "European Community");
+  // 실제 데이터에서 범례에 IR·IRP·EC가 붙는 줄은 위 뜻만 나온다
+  const bad = [];
+  Object.values(QS).forEach(q => [q.explain, q.concept, q.practice].concat(q.memo || [], q.calc ? [q.calc.formula] : []).forEach(t => String(t || "").split("\n").forEach(l => {
+    const v = R.makeVars(q.vars, GL, q.area).section().line(l.replace(/^(\$ |·\s*)/, ""));
+    if(/투자자 관계|교환방정식/.test(v) || (/IRP: 개인형/.test(v) && /^s3_deriv|^s2_global/.test(q.area))) bad.push(q.id);
+  })));
+  assert.deepStrictEqual(bad, []);
+});

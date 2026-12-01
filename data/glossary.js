@@ -191,7 +191,9 @@ window.GLOSSARY = {
 
   // 금융상품·연금·세제
   "ISA": {full: "Individual Savings Account", ko: "개인종합자산관리계좌"},
-  "IRP": {full: "Individual Retirement Pension", ko: "개인형 퇴직연금"},
+  // IRP: 연금·세제 영역은 개인형 퇴직연금, 파생·해외투자 영역은 이자율 등가 조건(Interest Rate Parity)
+  "IRP": {byArea: {s0_2026: {full: "Individual Retirement Pension", ko: "개인형 퇴직연금"}, s1_tax: {full: "Individual Retirement Pension", ko: "개인형 퇴직연금"}, s1_product: {full: "Individual Retirement Pension", ko: "개인형 퇴직연금"},
+    s3_deriv: {full: "Interest Rate Parity", ko: "이자율 등가 조건"}, s2_global: {full: "Interest Rate Parity", ko: "이자율 등가 조건"}}},
   "DB": {full: "Defined Benefit", ko: "확정급여형 퇴직연금"},
   "DC": {full: "Defined Contribution", ko: "확정기여형 퇴직연금"},
   "DBO": {full: "Defined Benefit Obligation", ko: "확정급여채무"},
@@ -267,7 +269,7 @@ window.GLOSSARY = {
   "IS": {full: "Investment-Saving", ko: "생산물시장 균형곡선"},
   "LM": {full: "Liquidity preference-Money supply", ko: "화폐시장 균형곡선"},
   "IS-LM": {full: "", ko: "생산물·화폐시장 동시균형 모형"},
-  "EC": {full: "Equation of Exchange", ko: "교환방정식(통화량 목표 설정 방식)"},
+  "EC": {full: "European Community", ko: "유럽공동체식 통화량 목표 설정 방식"},
   "MG": {full: "", ko: "통화증가율"},
   "PG": {full: "", ko: "물가상승률"},
   "YG": {full: "", ko: "실질경제성장률"},
@@ -281,7 +283,8 @@ window.GLOSSARY = {
   "CRM": {full: "Customer Relationship Management", ko: "고객관계관리(시스템)"},
   "PB": {full: "Private Banker", ko: "프라이빗뱅커(고액자산가 자산관리 담당)"},
   "IB": {full: "Investment Bank", ko: "투자은행"},
-  "IR": {full: "Investor Relations", ko: "투자자 관계 활동"},
+  // IR: 이 문제은행에서는 성과평가의 정보비율로만 쓴다(투자자 관계 활동 뜻은 쓰는 영역이 없어 넣지 않음)
+  "IR": {byArea: {s3_equity: {full: "Information Ratio", ko: "정보비율"}, s3_perf: {full: "Information Ratio", ko: "정보비율"}}},
   "HTS": {full: "Home Trading System", ko: "PC 주식거래 프로그램"},
   "MTS": {full: "Mobile Trading System", ko: "모바일 주식거래 앱"},
   "DART": {full: "Data Analysis, Retrieval and Transfer System", ko: "금융감독원 전자공시시스템"},
