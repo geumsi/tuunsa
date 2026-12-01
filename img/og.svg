@@ -20,12 +20,12 @@
   <text x="90" y="420" class="t" font-size="26" font-weight="500" fill="#566170">실전 100문항 모의고사 · 과목별 과락 채점 · 가입 없이 무료</text>
 
   <g class="t" font-size="22" font-weight="700">
-    <rect x="90" y="462" width="150" height="46" rx="6" fill="#e7edf5"/>
-    <text x="165" y="493" text-anchor="middle" fill="#15325b">문제 458개</text>
-    <rect x="254" y="462" width="188" height="46" rx="6" fill="#e7edf5"/>
-    <text x="348" y="493" text-anchor="middle" fill="#15325b">계산 문제 33개</text>
-    <rect x="456" y="462" width="201" height="46" rx="6" fill="#e7edf5"/>
-    <text x="556.5" y="493" text-anchor="middle" fill="#15325b">실제 사례 123건</text>
+    <rect x="90" y="462" width="163" height="46" rx="6" fill="#e7edf5"/>
+    <text x="171.5" y="493" text-anchor="middle" fill="#15325b">문제 1375개</text>
+    <rect x="267" y="462" width="188" height="46" rx="6" fill="#e7edf5"/>
+    <text x="361" y="493" text-anchor="middle" fill="#15325b">계산 문제 33개</text>
+    <rect x="469" y="462" width="201" height="46" rx="6" fill="#e7edf5"/>
+    <text x="569.5" y="493" text-anchor="middle" fill="#15325b">실제 사례 106건</text>
   </g>
 
   <!-- 오른쪽: 문제 카드 미리보기 -->
