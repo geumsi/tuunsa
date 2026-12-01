@@ -115,3 +115,22 @@ window.QUIZ_DATA.s3_bond = {id:"s3_bond", subject:3, title:"채권", questions:[
   assert.deepStrictEqual(parseArgs(["a", "--json", "--area", "s1_tax", "b"]), {pos:["a", "b"], area:"s1_tax", json:true});
   fs.rmSync(dir, {recursive:true, force:true});
 });
+
+test("영문 용어명만 겹치면(구간 안 한글 6자 미만) 세지 않고, 한글 문장 겹침은 그대로 검출", () => {
+  const {MIN_KO} = require("../tools/overlap.js");
+  assert.strictEqual(MIN_KO, 6);
+  const src = "전략 비교: Credit Structure 와 Yield Curve Butterfly 그리고 Recapitalization 의 차이. 듀레이션은 채권 현금흐름의 가중평균 회수기간이다.";
+  const set = indexSources([src]), m = makeMasker([]);
+  ["Credit Structure", "Yield Curve Butterfly 전략", "Recapitalization 의 예시", "Yield Curve Butterfly 그리고 Recap"].forEach(t =>
+    assert.deepStrictEqual(findIn(t, set, m, ["a"]), [], t));
+  const ko = findIn("듀레이션은 채권 현금흐름의 가중평균 회수기간으로 본다.", set, m, ["a"]);
+  assert.strictEqual(ko.length, 1);
+  assert.strictEqual(ko[0].text, "듀레이션은 채권 현금흐름의 가중평균 회수기간");
+  // 경계: 한글 6자면 검출
+  const six = findIn("Credit Structure 와 Yield", indexSources(["Credit Structure 와 Yield 가나다라마바"]), m, ["a"]);
+  assert.deepStrictEqual(six, []);
+  const s6 = "Credit Structure 가나다라마바";
+  assert.strictEqual(findIn(s6, indexSources([s6]), m, ["a"]).length, 1, "한글 6자는 센다");
+  const s5 = "Credit Structure 가나다라마";
+  assert.strictEqual(findIn(s5, indexSources([s5]), m, ["a"]).length, 0, "한글 5자는 세지 않는다");
+});

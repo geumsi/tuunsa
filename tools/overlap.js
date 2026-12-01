@@ -8,6 +8,7 @@
 // 비교 방법
 //   - 공백과 구두점을 지우고 영문은 소문자로 바꾼 뒤 15자 n-gram을 비교한다(원문 n-gram 집합 하나, 데이터는 한 번 훑기)
 //   - 겹친 n-gram이 이어지면 한 구간으로 묶고, 화면에는 데이터 쪽 원래 글을 보여 준다
+//   - 구간 안 한글이 6자(MIN_KO) 미만이면 버린다(영문 용어명만 겹친 경우)
 //   - 제외: 용어집(data/glossary.js)의 full·ko, 그림(data/figures.js) 제목, 법령 조문 표기("자본시장법 제9조", "제5항", "제3호").
 //     시험 문형 상투구("~에 관한 설명으로 옳지 않은 것은" 같은 문장 꼬리, STEMS)는 원문과 데이터 양쪽에서 뺀다.
 //     제외한 글자는 끊김 표시로 바꿔 n-gram이 그 위를 걸치지 못하게 한다(지운 앞뒤 글자가 붙어 새 n-gram이 생기지 않게)
@@ -20,6 +21,9 @@ const {ROOT} = require("./lib");
 const {loadFiles} = require("./check-data");
 
 const N = 15;
+// 겹친 구간 안의 한글이 이 수보다 적으면 겹침으로 세지 않는다. "Yield Curve Butterfly" 같은 영문 용어명은 표현이 아니라 명칭이다
+const MIN_KO = 6;
+const koCount = t => (String(t).match(/[가-힣]/g) || []).length;
 const CUT = "\u0000";   // 제외 구간 표시. n-gram에 들어가면 건너뛴다
 const SKIP = /[\s\p{P}]/u;
 const FIELDS = ["q", "choices", "explain", "memo", "practice", "concept", "choiceNotes", "calc", "case"];
@@ -92,7 +96,7 @@ function findIn(s, set, masker, names){
     else { flush(); start = i; end = i + N; file = f; }
   }
   flush();
-  return out;
+  return out.filter(h => koCount(h.text) >= MIN_KO);   // 최종 단계: 영문 명칭만 겹친 구간은 버린다
 }
 // 문제 하나의 검사 대상 글을 [필드 이름, 글]로 펼친다
 function fieldsOf(q){
@@ -174,5 +178,5 @@ function main(){
   process.exit(r.hits.length ? 1 : 0);
 }
 
-module.exports = {run, normalize, findIn, indexSources, makeMasker, fieldsOf, parseArgs, STEMS, N};
+module.exports = {run, normalize, findIn, indexSources, makeMasker, fieldsOf, parseArgs, STEMS, N, MIN_KO};
 if(require.main === module) main();
