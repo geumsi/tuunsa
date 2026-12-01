@@ -94,7 +94,11 @@ h2{font-size:1.15rem;margin:0;font-weight:800;letter-spacing:-.01em}
 /* OX 버튼: O는 초록(--good), X는 빨강(--bad). 엄지가 닿도록 최소 높이 56px 이상(기본 84px) */
 .oxbtn[data-ox="1"]{color:var(--good)}
 .oxbtn[data-ox="0"]{color:var(--bad)}
-.streak{font-size:.78rem;font-weight:700;color:var(--muted);padding:2px 8px;border-radius:99px;background:var(--surface2)}
+.streak{font-size:.78rem;font-weight:700;color:var(--muted);padding:2px 8px;border-radius:99px;background:var(--surface2);white-space:nowrap;flex:none}
+/* 문제 화면 상단(OX 포함): 좁은 화면에서 번호·연속 정답·나가기는 줄바꿈하지 않고, 세션 제목만 줄인다 */
+.qtop .count,.qtop .linkbtn{white-space:nowrap;flex:none}
+.qtop>span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oxsum span{white-space:nowrap}
 .streak.on{color:var(--good);background:var(--good-soft)}
 .oxsum{margin:0;font-weight:700}
 .oxsum .good{color:var(--good)}
