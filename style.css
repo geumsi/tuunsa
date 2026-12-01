@@ -125,6 +125,8 @@ h2{font-size:1.125rem;margin:0;font-weight:700;letter-spacing:-.01em}
 .delta.better{color:var(--good)}
 .delta.worse{color:var(--bad)}
 .delta.zero{color:var(--muted);opacity:.6;font-weight:600}
+/* 폰: 세 칸 모두 변화량을 숫자 아래 한 줄로(칸마다 기준선이 같도록) */
+@media (max-width:899px){.kpi-n .delta{flex-basis:100%;margin-left:0;line-height:1.4}}
 .kpi .spark{width:100%;max-width:120px;height:auto}
 .kpi .spark polyline{stroke-width:2}
 .kpi-note{margin:4px 0 0;font-size:.75rem;color:var(--muted);line-height:1.4}
