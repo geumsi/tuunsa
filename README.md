@@ -63,6 +63,7 @@ site.js      하단 고지·사례 기준일·정정 요청 문구 (앱과 tools
 state.js     localStorage 값 검증 (타입·범위·알려진 문제 id, 어긋나면 버림)
 ads.js       광고 슬롯. ADS.provider가 null이면 광고 코드를 그리지도 불러오지도 않음
 tools/build-pages.js    문제별 정적 HTML과 sitemap 생성 (node tools/build-pages.js --out 폴더)
+tools/check-data.js     문제은행 데이터 검사(id 규칙: 영역id_001, _c01 계산, _ox001 OX). 오류가 있으면 종료 코드 1
 tools/sync-site.js      config.js를 고친 뒤 실행. index.html head, privacy·terms·404, manifest, robots, sitemap, ads.txt, og 이미지,
                         tools/hub/(허브 저장소용 초안)를 다시 만듦 (--check 검사만, --png og.png 다시 뽑기,
                         --url 주소 바꾸기, --cname tools/hub/CNAME 생성. 이 저장소 루트에는 CNAME을 만들지 않음)
