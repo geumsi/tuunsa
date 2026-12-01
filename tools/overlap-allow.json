@@ -1,0 +1,65 @@
+{
+ "_설명": "tools/overlap.js 허용 목록. 겹친 구간 문자열이 아래 text와 normalize() 뒤 완전히 같을 때만 제외한다(부분 일치·정규식 금지). 근거: docs/teams/legal-round3-copyright.md 11-3절 목록, 각 항목 basis는 같은 문서 11-1절 판정 번호(2026-12-01 법률팀 판정). 늘리려면 법률팀 판정을 먼저 받는다.",
+ "allow": [
+  {
+   "text": "2과목(투자운용 및 전략Ⅱ·투자분석",
+   "basis": "legal-round3 11-1 1"
+  },
+  {
+   "text": "2과목 투자운용 및 전략Ⅱ·투자분석",
+   "basis": "legal-round3 11-1 1"
+  },
+  {
+   "text": "3과목(직무윤리 및 법규·투자운용 및 전략Ⅰ",
+   "basis": "legal-round3 11-1 2"
+  },
+  {
+   "text": "3과목 직무윤리 및 법규·투자운용 및 전략Ⅰ",
+   "basis": "legal-round3 11-1 2"
+  },
+  {
+   "text": "농어촌특별세 0.15%, 코스닥 0.15",
+   "basis": "legal-round3 11-1 3"
+  },
+  {
+   "text": "농어촌특별세 0.15%), 코스닥 0.15",
+   "basis": "legal-round3 11-1 3"
+  },
+  {
+   "text": "65세 이상 거주자, 장애인, 독립유공자",
+   "basis": "legal-round3 11-1 4"
+  },
+  {
+   "text": "한 번이라도 금융소득종합과세 대상",
+   "basis": "legal-round3 11-1 5"
+  },
+  {
+   "text": "자본시장법이 아니라 부동산투자회사법",
+   "basis": "legal-round3 11-1 6"
+  },
+  {
+   "text": "관리주체가 중앙행정기관의 장인 기금이 주",
+   "basis": "legal-round3 11-1 7"
+  },
+  {
+   "text": "거주자는 국내에 주소를 두거나 183일 이상 거소를 둔 개인",
+   "basis": "legal-round3 11-1 8"
+  },
+  {
+   "text": "이자보상비율 = 영업이익 ÷ 이자비용",
+   "basis": "legal-round3 11-1 9"
+  },
+  {
+   "text": "고정비용보상비율 = 고정비용 및 법인세 차감전 이익",
+   "basis": "legal-round3 11-1 10"
+  },
+  {
+   "text": "구조): 총투입액 = 중간투입 + 부가가치",
+   "basis": "legal-round3 11-1 11"
+  },
+  {
+   "text": "구조): 총수요액 = 중간수요 + 최종수요",
+   "basis": "legal-round3 11-1 12"
+  }
+ ]
+}

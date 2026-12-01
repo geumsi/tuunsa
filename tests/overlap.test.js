@@ -167,3 +167,27 @@ test("원문 폴더가 저장소 안이면 종료 코드 2와 안내, 심볼릭 
   assert.strictEqual(repoPathError(path.join(FX, "src")), null);
   assert.strictEqual(repoPathError(path.join(tmp, "없는 폴더")), null, "없는 경로는 run()이 알린다");
 });
+test("허용 목록(법률팀 판정): 구간 전체가 목록과 같으면 제외, 한 글자라도 더 겹치면 검출", () => {
+  const fs = require("fs"), {loadAllow, ALLOW_FILE} = require("../tools/overlap.js");
+  const list = JSON.parse(fs.readFileSync(ALLOW_FILE, "utf8")).allow.map(e => e.text);
+  assert.strictEqual(list.length, 15);
+  assert.strictEqual(loadAllow(ALLOW_FILE).size, 12, "괄호형 3쌍은 normalize 뒤 같은 줄(법률팀 판정 12항목)");
+  const m = makeMasker([]);
+  const hits = (src, data) => findIn(data, indexSources([src]), m, ["원문.txt"]).map(h => h.text);
+  const formula = "이자보상비율 = 영업이익 ÷ 이자비용";
+  // 원문과 데이터가 정확히 허용 문자열만큼 겹침: 제외(공백 차이는 normalize로 같음)
+  assert.deepStrictEqual(hits(`가나다 ${formula} 라마바`, `우리 글 ${formula.replace(/ /g, "")} 다른 말`), []);
+  list.forEach(t => assert.deepStrictEqual(hits(`앞말 ${t}. 뒷말`, `새 문장 ${t}. 다른 끝`), [], t));
+  // 한 글자 더 겹침: 검출
+  assert.deepStrictEqual(hits(`가나다 ${formula}로 라마바`, `우리 글 ${formula}로 다른 말`), [formula + "로"]);
+  assert.deepStrictEqual(hits(`가나다 즉 ${formula} 라마바`, `우리 글 즉 ${formula} 다른 말`), ["즉 " + formula]);
+  // 허용 문자열의 일부만 겹친 15자 이상 구간도 목록과 같지 않으므로 검출(부분 일치로 넓히지 않음)
+  const part = "거주자는 국내에 주소를 두거나 183일 이상 거소를";
+  assert.deepStrictEqual(hits(`원문 ${part} 가진 사람`, `우리 ${part} 갖춘 경우`), [part]);
+});
+test("허용 목록 파일 형식이 틀리면 오류", () => {
+  const fs = require("fs"), os = require("os"), {loadAllow} = require("../tools/overlap.js");
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "allow-")), "a.json");
+  [{allow:"x"}, {allow:[{text:3}]}, {allow:[{text:"짧은 글"}]}].forEach(j => { fs.writeFileSync(f, JSON.stringify(j)); assert.throws(() => loadAllow(f), /허용 목록 형식/); });
+  fs.unlinkSync(f); fs.rmdirSync(path.dirname(f));
+});

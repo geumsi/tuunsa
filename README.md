@@ -75,6 +75,7 @@ tools/overlap.js        원문 대조. node tools/overlap.js <원문 txt 폴더>
                         시험 문형 고정 구절("에 관한 설명으로 옳지 않은 것은", "다음 중" 등, overlap.js 상단 STEMS)도 뺀다
                         겹친 구간 안 한글이 6자 미만이면(영문 용어명만 같은 경우) 겹침으로 세지 않는다
                         법령·규정 공식 명칭(…에 관한 법률, 특별조치법, 시행령, …규정, overlap.js 상단 EXEMPT)만 같은 구간도 세지 않는다
+                        법률팀이 허용한 구간(tools/overlap-allow.json)과 공백·구두점 무시 후 완전히 같은 겹침도 세지 않는다(부분 일치는 검출)
                         원문 폴더가 저장소 안이면(tests/fixtures 제외) 대조하지 않고 종료 코드 2. 원문은 저장소 밖에 둔다(.gitignore에 src/·*.ocr.txt 등)
 tools/sync-site.js      config.js를 고친 뒤 실행. index.html head, privacy·terms·404, manifest, robots, sitemap, ads.txt, og 이미지,
                         tools/hub/(허브 저장소용 초안)를 다시 만듦 (--check 검사만, --png og.png 다시 뽑기,

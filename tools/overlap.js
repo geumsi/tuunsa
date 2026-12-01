@@ -11,6 +11,7 @@
 //   - 겹친 n-gram이 이어지면 한 구간으로 묶고, 화면에는 데이터 쪽 원래 글을 보여 준다
 //   - 구간 안 한글이 6자(MIN_KO) 미만이면 버린다(영문 용어명만 겹친 경우)
 //   - 구간에서 법령·규정 공식 명칭(EXEMPT)을 빼고 남은 조각이 모두 15자 미만이면 버린다
+//   - 구간 전체가 허용 목록(tools/overlap-allow.json, 법률팀 판정)의 한 줄과 normalize() 뒤 완전히 같으면 버린다
 //   - 제외: 용어집(data/glossary.js)의 full·ko, 그림(data/figures.js) 제목, 법령 조문 표기("자본시장법 제9조", "제5항", "제3호").
 //     시험 문형 상투구("~에 관한 설명으로 옳지 않은 것은" 같은 문장 꼬리, STEMS)는 원문과 데이터 양쪽에서 뺀다.
 //     제외한 글자는 끊김 표시로 바꿔 n-gram이 그 위를 걸치지 못하게 한다(지운 앞뒤 글자가 붙어 새 n-gram이 생기지 않게)
@@ -39,6 +40,17 @@ const EXEMPT = [
   new RegExp(`${W}{0,8}${A}시행(?:령|규칙)`, "g"),
   new RegExp(`${W}{0,8}${A}(?:법률|특별법|규정)\\s*$`, "g")   // 구간이 법률·특별법·규정으로 끝나는 명사구
 ];
+// 법률팀이 허용한 겹침 구간(tools/overlap-allow.json, 근거 docs/teams/legal-round3-copyright.md 11-3).
+// 겹친 구간 전체가 normalize() 뒤 목록의 한 줄과 완전히 같을 때만 제외한다. 앞뒤로 한 글자라도 더 겹치면 다시 검출된다
+const ALLOW_FILE = path.join(__dirname, "overlap-allow.json");
+function loadAllow(file){
+  const j = JSON.parse(fs.readFileSync(file, "utf8"));
+  if(!j || !Array.isArray(j.allow) || !j.allow.every(e => e && typeof e.text === "string" && normalize(e.text).t.length >= N))
+    throw new Error("허용 목록 형식 오류(allow[].text, 15자 이상): " + file);
+  return new Set(j.allow.map(e => normalize(e.text).t));
+}
+let ALLOW = null;   // 처음 쓸 때 읽는다(normalize가 쓰는 상수가 아래에 있음)
+const allowed = text => (ALLOW = ALLOW || loadAllow(ALLOW_FILE)).has(normalize(text).t);
 function exempt(text){
   let t = String(text);
   EXEMPT.forEach(r => { r.lastIndex = 0; t = t.replace(r, CUT); });
@@ -116,7 +128,7 @@ function findIn(s, set, masker, names){
     else { flush(); start = i; end = i + N; file = f; }
   }
   flush();
-  return out.filter(h => koCount(h.text) >= MIN_KO && !exempt(h.text));   // 최종 단계: 영문 명칭만, 법령 명칭만 겹친 구간은 버린다
+  return out.filter(h => koCount(h.text) >= MIN_KO && !exempt(h.text) && !allowed(h.text));   // 최종 단계: 영문 명칭만, 법령 명칭만, 허용 목록과 같은 구간은 버린다
 }
 // 문제 하나의 검사 대상 글을 [필드 이름, 글]로 펼친다
 function fieldsOf(q){
@@ -210,5 +222,5 @@ function main(){
   process.exit(r.hits.length ? 1 : 0);
 }
 
-module.exports = {run, repoPathError, normalize, findIn, indexSources, makeMasker, fieldsOf, parseArgs, STEMS, EXEMPT, exempt, N, MIN_KO};
+module.exports = {run, repoPathError, loadAllow, ALLOW_FILE, normalize, findIn, indexSources, makeMasker, fieldsOf, parseArgs, STEMS, EXEMPT, exempt, N, MIN_KO};
 if(require.main === module) main();
