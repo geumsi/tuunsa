@@ -11,7 +11,7 @@ window.QUIZ_DATA["s1_tax"] = {
   examCount: 7,              // 실제 시험 문항수
   questions: [
     {
-      id: "s1_tax_001",      // 영역id_3자리
+      id: "s1_tax_ox001",    // OX는 영역id_ox3자리, 4지선다는 영역id_3자리, 계산 문제는 영역id_c2자리
       type: "ox",            // "ox" | "mc"
       q: "주권으로 대물변제를 한 경우 증권거래세가 부과된다.",
       answer: true,          // ox: true/false
@@ -20,7 +20,7 @@ window.QUIZ_DATA["s1_tax"] = {
       ref: "세제 6. 증권거래세"   // 참고 단원명(화면에 "참고 단원"으로 표시)
     },
     {
-      id: "s1_tax_002",
+      id: "s1_tax_001",
       type: "mc",
       q: "다음 중 국세이면서 간접세에 해당하는 것은?",
       choices: ["소득세", "증권거래세", "취득세", "교육세"],
@@ -38,6 +38,11 @@ window.QUIZ_DATA["s1_tax"] = {
 ```
 
 규칙
+- OX(`type: "ox"`): `answer`는 `true`(O) 또는 `false`(X). `choices`와 `choiceNotes`는 두지 않는다. id는 `영역id_ox3자리`(예: `s1_tax_ox001`).
+  OX 문항은 "OX 퀴즈" 탭과 오답노트에서만 나오고, 실전 모의고사·영역별·과목별·계산 문제에는 나오지 않는다(실제 시험이 4지선다). 해설 칸(explain·memo·practice·concept·vars·fig·case)은 4지선다와 같다.
+  정적 페이지는 `q/영역id/ox001.html`로 나오고 제목 앞에 `[OX]`가 붙는다.
+- 4지선다(`type: "mc"`): `choices` 문자열 4개, `answer` 0~3, `choiceNotes`를 넣으면 4개.
+- 작성 후 `node tools/check-data.js data/파일.js`로 규격을 검사한다(오류가 있으면 종료 코드 1). 참고 원문이 있으면 `node tools/overlap.js <원문 txt 폴더>`로 15자 이상 같은 구간이 없는지 확인한다.
 - 반드시 유효한 JS. 작성 후 `node -e "require('vm')..."` 또는 `node --check`로 문법 검사.
 - 문자열 안의 따옴표는 이스케이프하거나 작은따옴표 사용. 줄바꿈은 `\n`.
 - 해설 텍스트(`explain`, `practice`, `choiceNotes`의 각 칸)에서 `· `로 시작하는 줄은 글머리표 목록으로 표시된다. 줄바꿈은 `\n`. 긴 나열은 문장 대신 글머리표로 쓴다.
