@@ -4,9 +4,14 @@ const test = require("node:test");
 const assert = require("node:assert");
 const {boot, text} = require("./harness.js");
 
+const {loadData} = require("../tools/lib.js");
+const R = require("../render.js");
+const DATA = loadData(), QS = {};
+DATA.forEach(a => a.questions.forEach(q => { QS[q.id] = Object.assign({area:a.id}, q); }));
+// 보기 순서를 정답이 맨 앞이 되게 둔다. 그래서 키 1은 정답, 키 2는 오답이다(데이터의 정답 위치와 상관없음)
+const ansFirst = qid => { const a = QS[qid].answer; return [a].concat([0, 1, 2, 3].filter(x => x !== a)); };
 const sess = (qid, extra) => JSON.stringify(Object.assign({mode:"area", title:"세제", i:0, ans:{}, startedAt:7,
-  items:[{qid, order:[0,1,2,3]}, {qid:"s1_tax_002", order:[0,1,2,3]}]}, extra || {}));
-// s1_tax_001의 정답은 보기 0(증권거래세)이다
+  items:[{qid, order:ansFirst(qid)}, {qid:"s1_tax_002", order:ansFirst("s1_tax_002")}]}, extra || {}));
 const startQuiz = app => app.els.resume.onclick();
 
 test("패스: 정답과 해설을 바로 보여 주고 틀린 것으로 기록(w+1, last 0, p+1)", () => {
@@ -90,7 +95,9 @@ test("첫 화면에 오답 분석 버튼은 틀린 기록이 있을 때만", () 
 const BEFORE = `window.FIGURES = {f1:{title:"세금 구분", svg:'<svg viewBox="0 0 10 10" onload="x()"><path stroke="currentColor" d="M0 0L10 10"/></svg>', caption:"국세와 지방세"}};
 window.GLOSSARY = {"증권거래세":{ko:"주식 팔 때 내는 세금"}, "VaR":{full:"Value at Risk"}};
 const q = window.QUIZ_DATA.s1_tax.questions.find(x => x.id === "s1_tax_001");
-q.concept = "간접세 개념\\n$ 세액 = 양도가액 × 세율"; q.fig = ["f1", "없는그림"];`;
+q.concept = "간접세 개념\\n$ 세액 = 양도가액 × 세율"; q.fig = ["f1", "없는그림"];
+q.explain = "증권거래세는 간접세다. 증권거래세를 다시 쓴다."; q.memo = ["간접세 암기"]; q.practice = "실무 설명"; delete q.case; delete q.vars;
+q.choiceNotes = [0, 1, 2, 3].map(k => ({theory:"보기 설명 " + k}));`;
 test("해설: 개념 상자와 그림이 맨 앞, 용어 풀이는 해설 영역에서 한 번만, 문제·보기에는 붙지 않음", () => {
   const app = boot({"tuunsa-session": sess("s1_tax_001")}, {beforeApp: BEFORE});
   startQuiz(app);
@@ -154,11 +161,15 @@ test("오답 분석: 오답노트와 개수 기준을 한 줄로 설명하고 �
   assert.ok(text(app.view()).includes("오답노트는 최근에 틀린 문제 기준(3문제), 오답 분석은 누적으로 틀린 횟수 기준(4문제)입니다."));
 });
 
-// s3_deriv_008: 해설 "· F = S × [1 + (r − d) × t] → F − S = S × (r − d) × t" 아래에 F, S, r, d, t 모두
-const VARS8 = `const q8 = window.QUIZ_DATA.s3_deriv.questions.find(x => x.id === "s3_deriv_008");
-q8.vars = {F:"선물 이론가격", S:"현물가격", r:"무위험이자율", d:"배당수익률", t:"잔존기간(연)"};`;
-const sess8 = extra => JSON.stringify(Object.assign({mode:"area", title:"파생", i:0, ans:{}, startedAt:7, items:[{qid:"s3_deriv_008", order:[0,1,2,3]}]}, extra || {}));
-test("s3_deriv_008: 해설 공식 줄 아래에 F, S, r, d, t 풀이가 모두 나온다", () => {
+// 공식 줄 범례를 만든 문제로 확인한다. 실제 데이터의 첫 4지선다 문제(s3_deriv) 내용을 테스트 내용으로 바꾼다.
+const ID8 = DATA.find(a => a.id === "s3_deriv").questions.find(x => x.type === "mc" && !x.calc).id;
+const VARS8 = `const q8 = window.QUIZ_DATA.s3_deriv.questions.find(x => x.id === "${ID8}");
+Object.assign(q8, {q:"선물 이론가격 테스트 문제", choices:["가", "나", "다", "라"], answer:0, concept:"개념 설명\\n$ F = S × (1 + r × t)", memo:["암기 한 줄"], practice:"실무 한 줄",
+  explain:"설명 문장이다.\\n· F = S × [1 + (r − d) × t] → F − S = S × (r − d) × t", choiceNotes:[0, 1, 2, 3].map(k => ({theory:"보기 설명 " + k})),
+  vars:{F:"선물 이론가격", S:"현물가격", r:"무위험이자율", d:"배당수익률", t:"잔존기간(연)"}});
+delete q8.case; delete q8.fig;`;
+const sess8 = extra => JSON.stringify(Object.assign({mode:"area", title:"파생", i:0, ans:{}, startedAt:7, items:[{qid:ID8, order:[0,1,2,3]}]}, extra || {}));
+test("해설 공식 줄 아래에 F, S, r, d, t 풀이가 모두 나온다(개념 칸·문제·보기에는 없음)", () => {
   const app = boot({"tuunsa-session": sess8()}, {beforeApp: VARS8});
   startQuiz(app); app.key("p");
   const v = app.view();
@@ -167,7 +178,7 @@ test("s3_deriv_008: 해설 공식 줄 아래에 F, S, r, d, t 풀이가 모두 �
   assert.ok(m, "공식 줄 바로 아래 범례");
   ["F: 선물 이론가격", "S: 현물가격", "r: 무위험이자율", "d: 배당수익률", "t: 잔존기간(연)"].forEach(x => assert.ok(m[1].includes(x), x));
   const concept = v.slice(v.indexOf('class="concept"'), v.indexOf("<h3>해설</h3>"));
-  assert.ok(!concept.includes("vleg"), "개념 칸에는 붙이지 않음");
+  assert.ok(concept.includes('class="fx"') && !concept.includes("vleg"), "개념 칸에는 붙이지 않음");
   assert.ok(!v.slice(0, v.indexOf('class="explain"')).includes("vleg"), "문제 본문과 보기에는 붙이지 않음");
 });
 test("보기 표시가 공식이면 보기별 해설 첫 줄 아래에 붙인다", () => {
@@ -179,24 +190,35 @@ test("보기 표시가 공식이면 보기별 해설 첫 줄 아래에 붙인다
   assert.ok(!choicesArea.includes("vleg"));
 });
 test("vars가 없으면 해설 화면이 이전과 같다(범례 없음)", () => {
-  const app = boot({"tuunsa-session": sess8()}, {beforeApp: `delete window.QUIZ_DATA.s3_deriv.questions.find(x => x.id === "s3_deriv_008").vars;`});
+  const app = boot({"tuunsa-session": sess8()}, {beforeApp: VARS8 + "delete q8.vars;"});
   startQuiz(app); app.key("p");
   assert.ok(!app.view().includes("vleg"));
 });
 
-// 실제 데이터와 실제 용어집(data/glossary.js)으로 확인
+// 실제 데이터와 실제 용어집(data/glossary.js)으로 확인. 특정 문제 대신 성질을 만족하는 문제를 데이터에서 찾는다.
+const GL = require("../tools/lib.js").loadExtras().GLOSSARY;
 const sessQ = qid => JSON.stringify({mode:"area", title:"t", i:0, ans:{}, startedAt:7, items:[{qid, order:[0,1,2,3]}]});
-test("s2_risk_033 암기 'EL = EAD × PD × LGD' 아래에 EL·EAD·PD·LGD 뜻(PD는 리스크관리 뜻)", () => {
-  const app = boot({"tuunsa-session": sessQ("s2_risk_033")});
+const legs = html => html.match(/<div class="vleg">[^<]*<\/div>/g) || [];
+// 섹션 하나(해설 또는 암기 목록)에서 render.js가 붙일 범례 목록. data 배열은 vm 쪽 Array라 Array.from으로 이쪽 배열을 만든다
+const want = (q, lines) => { const sec = R.makeVars(q.vars, GL, q.area).section(); return Array.from(lines, l => sec.line(l)).filter(Boolean); };
+const mcs = Object.values(QS).filter(q => q.type === "mc" && !q.calc);
+test("실제 데이터: vars가 있는 문제의 해설 공식 줄 아래에 범례가 앱 화면에 나온다", t => {
+  const q = mcs.find(x => x.vars && legs(R.rich(x.explain, null, R.makeVars(x.vars, GL, x.area).section())).length);
+  if(!q) return t.skip("vars와 공식 줄이 함께 있는 4지선다 해설이 없음");
+  const exp = legs(R.rich(q.explain, null, R.makeVars(q.vars, GL, q.area).section()));
+  const app = boot({"tuunsa-session": sessQ(q.id)});
+  startQuiz(app); app.key("p");
+  const v = app.view(), ex = v.slice(v.indexOf("<h3>해설</h3>"));
+  const end = ex.search(/<div class="(memo|calc|practice|cnotes|ref)"/), body = end < 0 ? ex : ex.slice(0, end);
+  assert.deepStrictEqual(legs(body), exp, q.id);
+  assert.ok(!v.slice(0, v.indexOf('class="explain"')).includes("vleg"), q.id + " 문제·보기에는 없음");
+});
+test("실제 데이터: 암기 공식 줄 아래에 용어집 약어 뜻이 범례로 나온다(영역별 뜻)", t => {
+  const fromGloss = q => (q.memo || []).some(m => R.makeVars(null, GL, q.area).section().line(m));
+  const q = mcs.find(x => Array.isArray(x.memo) && fromGloss(x));
+  if(!q) return t.skip("용어집 약어가 든 암기 공식 줄이 없음");
+  const app = boot({"tuunsa-session": sessQ(q.id)});
   startQuiz(app); app.key("p");
   const v = app.view(), memo = v.slice(v.indexOf('class="memo"'));
-  const m = memo.match(/예상손실\(EL\) = EAD × PD × LGD<div class="vleg">([^<]*)<\/div>/);
-  assert.ok(m, "공식 줄 바로 아래 범례");
-  ["EL: 예상손실", "EAD: 부도시 익스포저", "PD: 부도확률", "LGD: 부도시 손실률"].forEach(x => assert.ok(m[1].includes(x), x + " / " + m[1]));
-});
-test("s1_realestate_008 암기 'DSCR = 순운용소득 / 부채상환액' 아래에 DSCR 뜻", () => {
-  const app = boot({"tuunsa-session": sessQ("s1_realestate_008")});
-  startQuiz(app); app.key("p");
-  const v = app.view();
-  assert.ok(/DSCR = 순운용소득 \/ 부채상환액<div class="vleg">DSCR: 부채상환비율\(부채감당률\)<\/div>/.test(v));
+  assert.deepStrictEqual(legs(memo.slice(0, memo.indexOf("</ul>"))), want(q, q.memo), q.id);
 });

@@ -1,5 +1,5 @@
 // OX 퀴즈 탭: 영역 선택, 세션 길이, 키보드(O·X·ㅐ·ㅌ), 패스, 연속 정답, 결과, 오답노트 공유, 4지선다 흐름에서 OX 제외
-// 가짜 OX 문항은 tests/fixtures/ox-data.js에만 있다(data/ 파일은 고치지 않음).
+// 가짜 OX 문항은 tests/fixtures/ox-data.js에만 있다(data/ 파일은 고치지 않음). 픽스처는 실제 OX를 빼고 가짜만 넣는다.
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const {boot, text} = require("./harness.js");
 const V = require("../state.js");
+const {loadData} = require("../tools/lib.js");
 
 const OX = fs.readFileSync(path.join(__dirname, "fixtures", "ox-data.js"), "utf8");
 const bootOx = (store, opt) => boot(store || {}, Object.assign({beforeApp: OX}, opt || {}));
@@ -30,11 +31,28 @@ test("OX 탭: 영역별 OX 개수, 0개 영역은 비활성, 홈 링크에 OX �
   const seen = bootOx({"tuunsa-stats": JSON.stringify({s1_tax_001:{c:1, w:0, last:1, t:1}})}).view();
   assert.ok(/<a class="linkcard" href="#ox"><b>OX 퀴즈<\/b><span>O·X 문항 26개/.test(seen), "기록이 있으면 바로 가기 목록");
 });
-test("실제 data(OX 0개): OX 탭이 비어 있어도 열리고 전체 버튼은 비활성", () => {
-  const app = boot({}, {hash:"#ox"});
+// OX 문항을 모두 뺀 상태: 실제 data의 OX 수와 상관없이 빈 탭을 확인한다
+const NO_OX = `Object.keys(window.QUIZ_DATA).forEach(a => { const d = window.QUIZ_DATA[a]; d.questions = d.questions.filter(q => q.type !== "ox"); });`;
+test("OX 0개: OX 탭이 비어 있어도 열리고 전체 버튼은 비활성", () => {
+  const app = boot({}, {hash:"#ox", beforeApp: NO_OX});
   assert.ok(/id="oxAll" disabled/.test(app.view()) && text(app.view()).includes("OX 문항을 준비하고 있습니다"));
+  assert.ok(!/class="area" data-oxarea=/.test(app.view()), "모든 영역 비활성");
   app.els.oxAll.onclick();
   assert.strictEqual(sess(app), null);
+});
+test("실제 data: OX가 있는 영역은 탭에서 활성이고 개수가 맞으며, 없는 영역은 비활성", () => {
+  const areas = loadData(), oxN = a => a.questions.filter(q => q.type === "ox").length;
+  const sum = areas.reduce((k, a) => k + oxN(a), 0);
+  const v = boot({}, {hash:"#ox"}).view(), t = text(v);
+  areas.forEach(a => {
+    const n = oxN(a);
+    if(n){
+      assert.ok(new RegExp(`class="area" data-oxarea="${a.id}" >`).test(v), a.id + " 활성");
+      assert.ok(t.includes(`${a.title} 푼 문제 0/${n}`), `${a.id} OX ${n}개`);
+    } else assert.ok(new RegExp(`class="area off" data-oxarea="${a.id}" disabled`).test(v), a.id + " 비활성");
+  });
+  if(sum) assert.ok(t.includes(`전체 섞어 풀기 · OX ${sum}문항`) && !/id="oxAll" disabled/.test(v));
+  else assert.ok(/id="oxAll" disabled/.test(v));
 });
 test("전체 섞어 풀기: 기본 20문항, 옵션 10·전체, OX만, mode ox", () => {
   let app = bootOx({}, {hash:"#ox"});

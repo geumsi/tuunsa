@@ -32,7 +32,10 @@ test("일반 모드 첫 화면은 그대로(소개 카드와 시험 안내)", ()
 
 test("지표 띠와 상태 배지: 답하면 오늘 기록이 쌓이고 영역 배지가 바뀐다", () => {
   const {boot: b} = require("./harness.js");
-  const sess = JSON.stringify({mode:"area", title:"세제 및 절세전략", i:0, ans:{}, startedAt:1, items:[{qid:"s1_tax_001", order:[0,1,2,3]}, {qid:"s1_tax_002", order:[0,1,2,3]}]});
+  // 보기 순서를 정답이 맨 앞이 되게 두어 키 2가 늘 오답이 되게 한다(데이터의 정답 위치와 상관없음)
+  const ans = require("../tools/lib.js").loadData().find(a => a.id === "s1_tax").questions.find(q => q.id === "s1_tax_001").answer;
+  const order = [ans].concat([0, 1, 2, 3].filter(x => x !== ans));
+  const sess = JSON.stringify({mode:"area", title:"세제 및 절세전략", i:0, ans:{}, startedAt:1, items:[{qid:"s1_tax_001", order}, {qid:"s1_tax_002", order:[0,1,2,3]}]});
   const app = b({"tuunsa-session": sess});
   let v = app.view();
   assert.ok(v.includes('class="kpi"') && text(v).includes("연속 학습일") && text(v).includes("아직 기록 없음"));

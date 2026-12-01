@@ -134,15 +134,16 @@ test("정적 페이지 용어집 영역별 뜻: 영역 id로 고른다", () => {
   assert.ok(!f2.includes('class="gloss"'));
 });
 
-test("정적 페이지: s3_deriv_008 해설 공식 줄 아래 F, S, r, d, t 풀이, 개념 칸에는 없음", () => {
-  const areas = loadData(), a = areas.find(x => x.id === "s3_deriv");
-  const q = Object.assign({}, a.questions.find(x => x.id === "s3_deriv_008"), {vars:{F:"선물 이론가격", S:"현물가격", r:"무위험이자율", d:"배당수익률", t:"잔존기간(연)"}});
-  const f = build([Object.assign({}, a, {questions:[q]})], cfg, opt(), {})["s3_deriv/008.html"];
+test("정적 페이지: 해설 공식 줄 아래 F, S, r, d, t 풀이, 개념 칸·문제·보기에는 없음", () => {
+  const q = {id:"s3_deriv_901", type:"mc", q:"선물 이론가격 테스트", choices:["가","나","다","라"], answer:0, concept:"개념\n$ F = S × (1 + r × t)",
+    explain:"설명 문장이다.\n· F = S × [1 + (r − d) × t] → F − S = S × (r − d) × t", vars:{F:"선물 이론가격", S:"현물가격", r:"무위험이자율", d:"배당수익률", t:"잔존기간(연)"}};
+  const f = build([{id:"s3_deriv", subject:3, title:"파생", questions:[q]}], cfg, opt(), {})["s3_deriv/901.html"];
   const ex = f.slice(f.indexOf("<h2>해설</h2>"));
   const m = ex.match(/× t<div class="vleg">([^<]*)<\/div>/);
   assert.ok(m);
   ["F: ", "S: ", "r: ", "d: ", "t: "].forEach(x => assert.ok(m[1].includes(x), x));
-  assert.ok(!f.slice(f.indexOf('class="concept"'), f.indexOf("<h2>해설</h2>")).includes("vleg"));
+  const concept = f.slice(f.indexOf('class="concept"'), f.indexOf("<h2>해설</h2>"));
+  assert.ok(concept.includes('class="fx"') && !concept.includes("vleg"));
   assert.ok(!f.slice(0, f.indexOf("<details>")).includes("vleg"), "문제·보기에는 없음");
 });
 test("정적 페이지 용어집 풀이는 화면 순서(개념 먼저)로 처음 나온 곳에 붙는다", () => {
@@ -152,12 +153,22 @@ test("정적 페이지 용어집 풀이는 화면 순서(개념 먼저)로 처�
   assert.ok(i > f.indexOf('class="concept"') && i < f.indexOf('class="memo"'));
 });
 
-test("정적 페이지(실제 데이터·용어집): EL 공식과 DSCR 공식 아래 약어 범례", () => {
-  const files = build(loadData(), loadConfig(), opt(), require("../tools/lib.js").loadExtras());
-  const el = files["s2_risk/033.html"], ds = files["s1_realestate/008.html"];
-  const m = el.match(/예상손실\(EL\) = EAD × PD × LGD<div class="vleg">([^<]*)<\/div>/);
-  assert.ok(m && ["EL: 예상손실", "EAD: ", "PD: 부도확률", "LGD: "].every(x => m[1].includes(x)), m && m[1]);
-  assert.ok(/DSCR = 순운용소득 \/ 부채상환액<div class="vleg">DSCR: [^<]+<\/div>/.test(ds));
+test("정적 페이지(실제 데이터·용어집): 모든 문제의 암기 공식 줄 아래 범례가 vars·용어집 규칙과 같다", () => {
+  const {GLOSSARY} = require("../tools/lib.js").loadExtras(), R = require("../render.js");
+  const areas = loadData(), files = build(areas, loadConfig(), opt(), {GLOSSARY});
+  const legs = h => h.match(/<div class="vleg">[^<]*<\/div>/g) || [];
+  let n = 0;
+  const bad = [];
+  areas.forEach(a => a.questions.forEach(q => {
+    if(!Array.isArray(q.memo) || !q.memo.length) return;
+    const sec = R.makeVars(q.vars, GLOSSARY, q.area || a.id).section(), exp = q.memo.map(m => sec.line(m)).filter(Boolean);
+    const f = files[`${a.id}/${q.id.slice(a.id.length + 1)}.html`];   // 문제 페이지 경로: 영역/id 뒷부분.html
+    const memo = f.slice(f.indexOf('class="memo"'));
+    if(JSON.stringify(legs(memo.slice(0, memo.indexOf("</ul>")))) !== JSON.stringify(exp)) bad.push(q.id);
+    n += exp.length;
+  }));
+  assert.deepStrictEqual(bad, []);
+  assert.ok(n > 0, "범례가 붙는 암기 공식 줄이 데이터에 하나 이상 있다");
 });
 
 // 접근성: 제목 단계를 건너뛰지 않는다(h1 문제 → h2 해설 섹션 → h3 계산기 소제목, h2 같은 영역 다른 문제)
