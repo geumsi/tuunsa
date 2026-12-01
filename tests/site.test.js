@@ -133,6 +133,8 @@ test("약관 제7조: 작성 원칙 수정안과 저작권 침해 신고 접수�
   const none = outputs(Object.assign({}, cfg, {CONTACT:""}))["terms.html"];
   assert.ok(none.includes("공개된 법령·규정과 공식 자료를 바탕으로 운영자가 직접 새로 작성한 것입니다. 출제 범위를 확인하기 위해 시중 수험 자료를 참고했으나"));
   assert.ok(!none.includes("일반 금융 지식을 바탕으로 운영자가 직접 새로 작성"));
+  assert.ok(!none.includes("일반 금융 지식"), "제6조 옛 문구(일반 금융 지식)가 약관에 없다");
+  assert.ok(none.includes("현재 이 사이트에는 시험 시행기관의 기출문제가 없습니다.") && !none.includes("현재는 해당 없음"), "제7조 2항 둘째 항목 교체");
   assert.ok(sec(none).includes("<li>접수처: 문의 창구(준비 중)</li>"));
   const set = outputs(Object.assign({}, cfg, {CONTACT:"help@example.com"}))["terms.html"];
   assert.ok(sec(set).includes('접수처: <a href="mailto:help@example.com">help@example.com</a>') && !sec(set).includes("준비 중"));
