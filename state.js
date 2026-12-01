@@ -75,7 +75,8 @@ function session(v, has, isMc){
 }
 const oneOf = (v, list, d) => list.indexOf(v) >= 0 ? v : d;
 
-// 날짜별 풀이 수 {"YYYY-MM-DD": {n, c, u, a:{영역id: [n, c]}}}. n 푼 수, c 맞힌 수, u 처음 푼 문제 수.
+// 날짜별 풀이 수 {"YYYY-MM-DD": {n, c, u, a:{영역id: [n, c]}, o:{영역id: [n, c]}}}. n 푼 수, c 맞힌 수, u 처음 푼 문제 수.
+// a는 영역별 4지선다, o는 영역별 OX(OX 퀴즈 목록의 추세선).
 // 첫 화면 지표 띠(연속 학습일, 7일 추세)에 쓴다. 최근 DAYS_KEEP일만 남기고, 형식이 틀린 날은 버린다.
 // hasArea(id): 알려진 영역 id인지
 const DAY = /^\d{4}-\d{2}-\d{2}$/, DAYS_KEEP = 400;
@@ -85,12 +86,15 @@ function days(v, hasArea){
   Object.keys(v).filter(k => DAY.test(k)).sort().slice(-DAYS_KEEP).forEach(k => {
     const d = v[k];
     if(!isObj(d) || !isInt(d.n, 0, MAX) || !isInt(d.c, 0, d.n) || !isInt(d.u, 0, d.n)) return;
-    const a = {};
-    if(isObj(d.a)) Object.keys(d.a).forEach(id => {
-      const x = d.a[id];
-      if(hasArea(id) && Array.isArray(x) && x.length === 2 && isInt(x[0], 0, MAX) && isInt(x[1], 0, x[0])) a[id] = [x[0], x[1]];
-    });
-    out[k] = {n:d.n, c:d.c, u:d.u, a};
+    const pairs = m => {
+      const r = {};
+      if(isObj(m)) Object.keys(m).forEach(id => {
+        const x = m[id];
+        if(hasArea(id) && Array.isArray(x) && x.length === 2 && isInt(x[0], 0, MAX) && isInt(x[1], 0, x[0])) r[id] = [x[0], x[1]];
+      });
+      return r;
+    };
+    out[k] = {n:d.n, c:d.c, u:d.u, a:pairs(d.a), o:pairs(d.o)};
   });
   return out;
 }
@@ -99,13 +103,14 @@ function mergeDays(a, b){
   const out = {};
   Object.keys(a).concat(Object.keys(b)).forEach(k => {
     const x = a[k], y = b[k];
-    if(!x || !y){ const s = x || y; out[k] = {n:s.n, c:s.c, u:s.u, a:Object.assign({}, s.a)}; return; }
-    const ar = {};
-    Object.keys(x.a).concat(Object.keys(y.a)).forEach(id => {
-      const p = x.a[id] || [0, 0], q = y.a[id] || [0, 0];
-      ar[id] = [Math.max(p[0], q[0]), Math.max(p[1], q[1])];
-    });
-    out[k] = {n:Math.max(x.n, y.n), c:Math.max(x.c, y.c), u:Math.max(x.u, y.u), a:ar};
+    if(!x || !y){ const s = x || y; out[k] = {n:s.n, c:s.c, u:s.u, a:Object.assign({}, s.a), o:Object.assign({}, s.o)}; return; }
+    const both = (p, q) => {
+      const r = {};
+      p = p || {}; q = q || {};
+      Object.keys(p).concat(Object.keys(q)).forEach(id => { const a = p[id] || [0, 0], b = q[id] || [0, 0]; r[id] = [Math.max(a[0], b[0]), Math.max(a[1], b[1])]; });
+      return r;
+    };
+    out[k] = {n:Math.max(x.n, y.n), c:Math.max(x.c, y.c), u:Math.max(x.u, y.u), a:both(x.a, y.a), o:both(x.o, y.o)};
   });
   return out;
 }

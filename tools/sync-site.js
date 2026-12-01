@@ -130,7 +130,7 @@ function ogSvg(cfg, n){
   let x = 90;
   const chips = [`문제 ${n.q}개`, `계산 문제 ${n.calc}개`, `실제 사례 ${n.real}건`].map(t => {
     const w = Math.round(textW(t, 22) + 40), cx = x + w / 2;
-    const out = `    <rect x="${x}" y="462" width="${w}" height="46" rx="23" fill="#e7eefc"/>\n    <text x="${cx}" y="493" text-anchor="middle" fill="#2557d6">${esc(t)}</text>`;
+    const out = `    <rect x="${x}" y="462" width="${w}" height="46" rx="6" fill="#e7edf5"/>\n    <text x="${cx}" y="493" text-anchor="middle" fill="#15325b">${esc(t)}</text>`;
     x += w + 14;
     return out;
   }).join("\n");

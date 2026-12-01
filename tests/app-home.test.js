@@ -40,7 +40,7 @@ test("지표 띠와 상태 배지: 답하면 오늘 기록이 쌓이고 영역 �
   assert.ok(/data-area="s1_product"(?:(?!<\/button>)[^])*class="badge b-no">미시작/.test(v), "안 푼 영역은 미시작");
   app.els.resume.onclick(); app.key("2");   // s1_tax_001 오답
   v = app.view();
-  assert.ok(/class="badges"><span class="tag">세제 및 절세전략<\/span>[^]*?class="badge b-on changed">진행/.test(v), "문제 화면 배지 행, 미시작에서 진행으로");
+  assert.ok(/class="badges"><span class="tag">세제 및 절세전략<\/span>[^]*?class="badge b-next">이어서/.test(v), "풀던 영역 안에서는 첫 화면과 같은 이어서 배지");
   const days = JSON.parse(app.store["tuunsa-days"]), k = Object.keys(days)[0];
   assert.deepStrictEqual([days[k].n, days[k].c, days[k].u, days[k].a.s1_tax], [1, 0, 1, [1, 0]]);
   app.key("Enter"); app.key("p");   // 패스도 한 문항으로 센다
@@ -59,4 +59,22 @@ test("풀던 세션이 없으면 가장 최근에 푼 영역을 이어서 푼다
   const s = JSON.parse(app.store["tuunsa-session"]);
   assert.strictEqual(s.mode, "area");
   assert.ok(s.items[0].qid !== "s3_bond_001" && s.items[s.items.length - 1].qid === "s3_bond_001", "푼 문제는 뒤로");
+});
+test("문제 화면 배지: 영역 세션이 아니면 상태가 바뀌는 순간을 표시(미시작에서 진행)", () => {
+  const {boot: b} = require("./harness.js");
+  const sess = JSON.stringify({mode:"wrong", title:"오답노트", i:0, ans:{}, startedAt:1, items:[{qid:"s1_tax_001", order:[0,1,2,3]}]});
+  const app = b({"tuunsa-session": sess});
+  app.els.resume.onclick(); app.key("2");
+  assert.ok(/class="badge b-on changed">진행/.test(app.view()));
+});
+test("지표 띠: 어제 대비 변화량(정답률 %p, 연속 학습일, 남은 문항)", () => {
+  const {boot: b} = require("./harness.js");
+  const k = d => { const x = new Date(); x.setHours(12); x.setDate(x.getDate() - d); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`; };
+  const days = {[k(1)]: {n:10, c:5, u:10, a:{}}, [k(0)]: {n:10, c:7, u:4, a:{}}};
+  const v = b({"tuunsa-days": JSON.stringify(days), "tuunsa-stats": JSON.stringify({s1_tax_001:{c:1, w:0, last:1, t:Date.now()}})}).view();
+  assert.ok(v.includes('class="delta better" title="어제 대비">▲20%p'), "정답률 50%에서 70%");
+  assert.ok(v.includes('class="delta better" title="어제 대비">▲1<'), "오늘 풀어 연속 학습일 +1");
+  assert.ok(v.includes('class="delta better" title="어제 대비">▼4<'), "남은 문항 4 줄어듦");
+  const none = b({}).view();
+  assert.ok(none.includes('class="delta zero"'), "기록이 없으면 흐린 표시");
 });

@@ -114,13 +114,13 @@ const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${pad2(d
 // 오늘까지 n일의 날짜 키(오래된 날부터)
 const lastDays = n => Array.from({length:n}, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (n - 1 - i)); return dayKey(d); });
 // 오늘 기록에 한 문항을 더하거나(sign 1) 뺀다(sign -1, 패스 취소). 다른 탭 기록과 합친 뒤 쓴다
-function logDay(area, ok, isNew, sign){
-  const k = dayKey(Date.now());
+function logDay(area, ox, ok, isNew, sign){
+  const k = dayKey(Date.now()), m = ox ? "o" : "a";
   DAYS = V.update(localStorage, K.days, v => V.days(v, hasArea), V.mergeDays, DAYS, all => {
-    const d = all[k] || {n:0, c:0, u:0, a:{}}, a = d.a[area] || [0, 0];
+    const d = all[k] || {n:0, c:0, u:0, a:{}, o:{}}, a = d[m][area] || [0, 0];
     d.n = Math.max(0, d.n + sign); d.c = Math.max(0, Math.min(d.n, d.c + (ok ? sign : 0))); d.u = Math.max(0, Math.min(d.n, d.u + (isNew ? sign : 0)));
     a[0] = Math.max(0, a[0] + sign); a[1] = Math.max(0, Math.min(a[0], a[1] + (ok ? sign : 0)));
-    d.a[area] = a; all[k] = d;
+    d[m][area] = a; all[k] = d;
   });
 }
 // 연속 학습일: 오늘(오늘 아직 안 풀었으면 어제)부터 거꾸로 이어진 날 수.
@@ -150,8 +150,8 @@ function spark(vals, o){
   const end = pts[pts.length - 1];
   return `<svg class="${cls}" viewBox="0 0 ${w} ${h}" ${aria} width="${w}" height="${h}"><polyline points="${pts.map(x => x.join(",")).join(" ")}"/><circle cx="${end[0]}" cy="${end[1]}" r="2.5"/></svg>`;
 }
-// 영역 정답률 7일 추세(4지선다·OX 합산)
-const areaTrend = id => lastDays(7).map(k => { const a = DAYS[k] && DAYS[k].a[id]; return a && a[0] ? a[1] / a[0] : null; });
+// 영역 정답률 7일 추세. ox면 OX 기록(o), 아니면 4지선다 기록(a)
+const areaTrend = (id, ox) => lastDays(7).map(k => { const a = DAYS[k] && DAYS[k][ox ? "o" : "a"][id]; return a && a[0] ? a[1] / a[0] : null; });
 // 영역 상태: next 이어서, weak 약점(3문제 이상 풀고 정답률 60% 미만), done 완료(전부 풀어 봄), on 진행, no 미시작
 const WEAK_MIN = 3, WEAK_RATE = .6;
 function areaState(st, cont){
@@ -161,6 +161,12 @@ function areaState(st, cont){
   return st.seen ? "on" : "no";
 }
 const BADGE = {next:["이어서", "이어서"], weak:["약점", "재확인"], done:["완료", "완료"], on:["진행", "진행"], no:["미시작", "미확인"]};
+// 어제 대비 변화량. up: 오르면 좋은 지표인지. 값이 없으면 흐린 줄표, 0이면 흐린 0
+const deltaHtml = (v, up, unit, label) => v == null ? `<span class="delta zero" title="${esc(label)}">–</span>`
+  : !v ? `<span class="delta zero" title="${esc(label)}">0</span>`
+  : `<span class="delta ${(v > 0) === up ? "better" : "worse"}" title="${esc(label)}">${v > 0 ? "▲" : "▼"}${Math.abs(v)}${unit}<span class="sr-only"> ${esc(label)}</span></span>`;
+// 문제 화면 배지: 풀던 세션이 그 영역이면 첫 화면처럼 '이어서'
+const quizState = q => areaState(areaStats(q.area, isOx(q)), !!S && (S.mode === "area" || (S.mode === "ox" && S.title === `OX · ${D[q.area].title}`)));
 const badgeHtml = (s, extra) => `<span class="badge b-${s}${extra ? " " + extra : ""}">${BADGE[s][WORK ? 1 : 0]}</span>`;
 
 /* ---------- sessions ---------- */
@@ -259,19 +265,24 @@ function renderHome(){
   const remS = rows.slice().reverse().map(d => { const v = rem + after; after += d ? d.u : 0; return v; }).reverse();
   const none = T("아직 기록 없음", "아직 기록 없음");
   const pctOf = d => Math.round(d.c / d.n * 100);
-  const kpi = (label, num, unit, note, sp) => `<div class="kpi-cell"><p class="kpi-l">${label}</p>
-      <p class="kpi-n"><b>${num}</b>${unit ? `<small>${unit}</small>` : ""}</p>${sp}<p class="kpi-note">${note}</p></div>`;
+  const kpi = (label, num, unit, note, sp, dl) => `<div class="kpi-cell"><p class="kpi-l">${label}</p>
+      <p class="kpi-n"><b>${num}</b>${unit ? `<small>${unit}</small>` : ""}${dl}</p>${sp}<p class="kpi-note">${note}</p></div>`;
+  // 어제 대비: 정답률은 오늘·어제 일별 정답률 차(%p), 연속 학습일은 오늘 풀었으면 +1, 남은 문항은 오늘 새로 푼 만큼 줄어듦
+  const yday = rows[5], vsY = T("어제 대비", "어제 대비");
+  const dAcc = today && today.n && yday && yday.n ? pctOf(today) - pctOf(yday) : null;
+  const dStreak = today && today.n ? 1 : 0;
+  const dRem = -(today ? today.u : 0);
   const d0 = new Date();
   let h = `${fresh ? "" : `<h1 class="sr-only">${T("투자자산운용사 문제와 해설", "Weekly Brief")}</h1>`}<section class="kpi" aria-label="${T("오늘의 학습 지표", "오늘의 지표")}"><div class="kpi-in">
     ${kpi(T("최근 정답률", "최근 일치율"), acc == null ? "–" : acc, acc == null ? "" : "%",
       today && today.n ? T(`오늘 ${pctOf(today)}% · ${today.n}문항`, `오늘 ${pctOf(today)}% · ${today.n}건`) : hasDays ? T("7일 일별 정답률", "7일 일별 일치율") : none,
-      spark(rows.map(d => d && d.n ? d.c / d.n : null), {w:120, h:28, lo:0, hi:1, label: hasDays ? T("최근 7일 일별 정답률: ", "최근 7일 일별 일치율: ") + rows.map(d => d && d.n ? pctOf(d) + "%" : "기록 없음").join(", ") : ""}))}
+      spark(rows.map(d => d && d.n ? d.c / d.n : null), {w:120, h:28, lo:0, hi:1, label: hasDays ? T("최근 7일 일별 정답률: ", "최근 7일 일별 일치율: ") + rows.map(d => d && d.n ? pctOf(d) + "%" : "기록 없음").join(", ") : ""}), deltaHtml(dAcc, true, "%p", vsY))}
     ${kpi(T("연속 학습일", "연속 확인일"), streak, "일",
       today && today.n ? T(`오늘 ${today.n}문항 풀이`, `오늘 ${today.n}건`) : streak ? T("오늘은 아직 안 풂", "오늘은 아직") : none,
-      spark(rows.map(d => d ? d.n : 0), {w:120, h:28, lo:0, label: hasDays ? T("최근 7일 푼 문항 수: ", "최근 7일 확인 건수: ") + rows.map(d => d ? d.n : 0).join(", ") : ""}))}
+      spark(rows.map(d => d ? d.n : 0), {w:120, h:28, lo:0, label: hasDays ? T("최근 7일 푼 문항 수: ", "최근 7일 확인 건수: ") + rows.map(d => d ? d.n : 0).join(", ") : ""}), deltaHtml(dStreak, true, "", vsY))}
     ${kpi(T("남은 문항", "남은 항목"), rem, `/ ${total}`,
       today && today.u ? T(`오늘 새로 ${today.u}문항`, `오늘 새로 ${today.u}건`) : hasDays ? T("7일 남은 문항", "7일 남은 항목") : none,
-      spark(hasDays ? remS : [null], {w:120, h:28, label: hasDays ? T("최근 7일 남은 문항: ", "최근 7일 남은 항목: ") + remS.join(", ") : ""}))}
+      spark(hasDays ? remS : [null], {w:120, h:28, label: hasDays ? T("최근 7일 남은 문항: ", "최근 7일 남은 항목: ") + remS.join(", ") : ""}), deltaHtml(dRem, false, "", vsY))}
     <p class="kpi-meta"><b>${d0.getFullYear()}. ${d0.getMonth() + 1}. ${d0.getDate()}</b> ${T("기준", "기준")}${T(`<br>시험 3과목 100문항<br>과목별 40%, 전체 70% 이상 합격`, "")}</p>
   </div></section>`;
 
@@ -297,15 +308,11 @@ function renderHome(){
   else {
     const hasCont = resume || contArea;
     if(resume) side += `<section class="card side-card">
-      <h2>${T("이어서 풀기", "이어서 보기")}</h2>
-      <p class="big">${T(esc(S.title), "진행 중인 항목")}</p>
-      <p class="muted small">${T(`${S.items.length}문항 중 ${S.i + 1}번째부터`, `${S.items.length}건 중 ${S.i + 1}번째부터`)}</p>
+      <h2 class="big">${T(esc(S.title), "진행 중인 항목")} <span>· ${T(`${S.items.length}문항 중 ${S.i + 1}번째부터`, `${S.items.length}건 중 ${S.i + 1}번째부터`)}</span></h2>
       <button class="btn primary block" id="resume">${T(`이어서 풀기 · ${esc(S.title)}`, "이어서 보기")} ${S.i+1}/${S.items.length}</button>
     </section>`;
     else if(contArea){ const st = areaStats(contArea); side += `<section class="card side-card">
-      <h2>${T("이어서 풀기", "이어서 보기")}</h2>
-      <p class="big">${esc(D[contArea].title)}</p>
-      <p class="muted small">${T(`${st.total}문항 중 ${st.seen}문항 풂 · 안 푼 문항부터`, `${st.total}건 중 ${st.seen}건 확인`)}</p>
+      <h2 class="big">${esc(D[contArea].title)} <span>· ${T(`${st.total}문항 중 ${st.seen}문항 풂, 안 푼 문항부터`, `${st.total}건 중 ${st.seen}건 확인`)}</span></h2>
       <button class="btn primary block" id="cont">${T(`이어서 풀기 · ${esc(D[contArea].title)}`, `이어서 보기 · ${esc(D[contArea].title)}`)}</button>
     </section>`; }
     side += `<section class="card side-card">
@@ -431,7 +438,7 @@ function renderQuiz(){
       <button class="linkbtn" id="quit">${answered ? "그만하고 채점" : "나가기"}</button></div>
     <div class="bar" aria-hidden="true"><i style="width:${(S.i + (done?1:0))/S.items.length*100}%"></i></div>
     <article class="card qcard" style="--c:${color}">
-      <div class="badges"><span class="tag">${esc(d.title)}</span>${q.calc ? `<span class="tag">계산</span>` : ""}${isOx(q) ? `<span class="tag">OX</span>` : ""}${badgeHtml(areaState(ast), BUMP && BUMP.qid === it.qid && BUMP.before !== areaState(ast) ? "changed" : "")}<span class="bmeta">${ast.seen ? T(`정답률 ${Math.round(ast.good / ast.seen * 100)}%`, `일치율 ${Math.round(ast.good / ast.seen * 100)}%`) + " · " : ""}${ast.seen}/${ast.total}</span></div>
+      <div class="badges"><span class="tag">${esc(d.title)}</span>${q.calc ? `<span class="tag">계산</span>` : ""}${isOx(q) ? `<span class="tag">OX</span>` : ""}${badgeHtml(quizState(q), BUMP && BUMP.qid === it.qid && BUMP.before !== quizState(q) ? "changed" : "")}<span class="bmeta">${ast.seen ? T(`정답률 ${Math.round(ast.good / ast.seen * 100)}%`, `일치율 ${Math.round(ast.good / ast.seen * 100)}%`) + " · " : ""}${ast.seen}/${ast.total}</span></div>
       <p class="qtext">${esc(q.q)}</p>
       ${body}
       ${done ? "" : `<button class="btn block passbtn" id="pass">모르겠어요 (패스)</button>`}
@@ -465,7 +472,7 @@ function answer(v){
   if(!S || S.ans[S.i] !== undefined) return;
   const q = Q[S.items[S.i].qid];
   S.ans[S.i] = v;
-  BUMP = {qid: q.id, before: areaState(areaStats(q.area, isOx(q)))};
+  BUMP = {qid: q.id, before: quizState(q)};
   const ok = v === q.answer, pass = v === PASS;
   // 패스 취소에 쓰려고 패스 전 기록을 세션에 둔다. 다음 문제로 넘어가면 지운다
   if(pass) S.passUndo = {i: S.i, prev: STATS[q.id] ? Object.assign({}, STATS[q.id]) : null};
@@ -480,7 +487,7 @@ function answer(v){
     st.last = ok ? 1 : 0; st.lk = ok ? "o" : pass ? "p" : "x"; st.t = Date.now();
     all[q.id] = st;
   });
-  logDay(q.area, ok, isNew, 1);
+  logDay(q.area, isOx(q), ok, isNew, 1);
   save(K.sess, S);
   if(navigator.vibrate && !ok) try{ navigator.vibrate(60); }catch(e){}
   renderQuiz();
@@ -508,7 +515,7 @@ function undoPass(){
     // 시각(t)은 지금으로 둔다. 다른 탭이 가진 패스 기록보다 새로워야 병합 때 되살아나지 않는다
     if(prev) all[q.id] = Object.assign({}, prev, {t: Date.now()}); else delete all[q.id];
   });
-  logDay(q.area, false, !prev, -1);   // 오늘 기록에서 패스 한 문항을 뺀다
+  logDay(q.area, isOx(q), false, !prev, -1);   // 오늘 기록에서 패스 한 문항을 뺀다
   delete S.ans[S.i]; delete S.passUndo;
   save(K.sess, S); renderQuiz();
 }
@@ -686,13 +693,15 @@ function renderOx(){
     const label = s.name === "2026" ? s.full : T(s.name, `분류 ${s.n}`);
     h += `<section class="subject" style="--c:${s.color}">
       <div class="subject-head"><h2>${s.n ? `<span class="sj">${esc(label)}</span>${esc(s.full)}` : esc(label)}</h2><span class="sub">${T(`OX ${areas.reduce((k, a) => k + oxOf(a).length, 0)}문항`, `${areas.reduce((k, a) => k + oxOf(a).length, 0)}건`)}</span></div>
+      <div class="ahead" aria-hidden="true"><span>${T("영역", "항목")}</span><span></span><span>${T("풀이", "확인")}</span><span>${T("정답률", "일치율")}</span><span>7일</span><span>상태</span></div>
       <div class="areas">${areas.map(a => {
         const st = areaStats(a, true), pct = st.seen ? `${Math.round(st.good / st.seen * 100)}%` : "-";
         const cont = resume && S.title === `OX · ${D[a].title}`;
-        return `<button class="area ox-row${st.total ? "" : " off"}" data-oxarea="${esc(a)}" ${st.total ? "" : "disabled"}>
+        // 첫 화면 영역 한 줄과 같은 열: 이름, (빈 칸), 푼 수/전체, 정답률, 7일 추세선, 상태 배지
+        return `<button class="area${st.total ? "" : " off"}" data-oxarea="${esc(a)}" ${st.total ? "" : "disabled"}>
           <span class="t">${esc(D[a].title)}</span>
-          <span class="m">${st.total ? T(`OX ${st.total}개 · 푼 문제 ${st.seen} · 정답률 ${pct}`, `${st.total}건 · 확인 ${st.seen} · 일치율 ${pct}`) : T("OX 문항 준비 중", "준비 중")}</span>
-          ${spark(st.total ? areaTrend(a) : [null], {w:56, h:18})}
+          <span class="m"><span class="x"></span>${st.total ? `<span class="p"><span class="u">${T("푼 문제 ", "확인 ")}</span>${st.seen}/${st.total}</span><span class="r"><span class="u">${T("정답률 ", "일치율 ")}</span>${pct}</span>` : `<span class="p">–</span><span class="r"></span>`}</span>
+          ${spark(st.seen ? areaTrend(a, true) : [null], {w:56, h:18})}
           ${st.total ? badgeHtml(areaState(st, cont)) : `<span class="badge b-no">${T("준비 중", "준비 중")}</span>`}
         </button>`;
       }).join("")}</div>
@@ -731,7 +740,7 @@ function renderFormulas(){
     h += `<section class="subject" style="--c:${sj.color}">
       <div class="subject-head"><h2><span class="sj">${esc(sj.name)}</span>${esc(sj.full)}</h2></div>
       ${groups.map(g => {
-        const cq = D[g.area].questions.filter(q => q.calc).map(q => q.id);
+        const cq = D[g.area].questions.filter(q => q.calc && !isOx(q)).map(q => q.id);
         return `<div class="card fgroup">
           <div class="fhead"><b>${esc(D[g.area].title)}</b>${cq.length ? `<button class="btn small-btn" data-qs="${esc(cq.join(","))}" data-title="${esc(D[g.area].title)} 계산 문제">계산 문제 ${cq.length}개</button>` : ""}</div>
           ${g.items.map(it => `<div class="fitem${hide ? " hid" : ""}">

@@ -118,9 +118,13 @@ h2{font-size:1.125rem;margin:0;font-weight:700;letter-spacing:-.01em}
 .kpi-cell{min-width:0;padding:0 12px;border-left:1px solid var(--line)}
 .kpi-cell:first-child{padding-left:0;border-left:0}
 .kpi-l{margin:0;font-size:.75rem;font-weight:600;color:var(--muted)}
-.kpi-n{margin:0 0 4px;display:flex;align-items:baseline;gap:4px;color:var(--num);white-space:nowrap}
+.kpi-n{margin:0 0 4px;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:4px;color:var(--num);white-space:nowrap}
 .kpi-n b{font-size:1.75rem;font-weight:800;line-height:1.2;letter-spacing:-.02em}
 .kpi-n small{font-size:.8125rem;font-weight:600;color:var(--muted)}
+.delta{margin-left:4px;font-size:.75rem;font-weight:700;letter-spacing:0}
+.delta.better{color:var(--good)}
+.delta.worse{color:var(--bad)}
+.delta.zero{color:var(--muted);opacity:.6;font-weight:600}
 .kpi .spark{width:100%;max-width:120px;height:auto}
 .kpi .spark polyline{stroke-width:2}
 .kpi-note{margin:4px 0 0;font-size:.75rem;color:var(--muted);line-height:1.4}
@@ -145,8 +149,9 @@ h2{font-size:1.125rem;margin:0;font-weight:700;letter-spacing:-.01em}
   .toc{grid-column:1;grid-row:1}
 }
 .side-card{padding:20px}
-.side-card h2{font-size:.8125rem;font-weight:600;color:var(--muted);margin:0 0 4px}
-.side-card .big{margin:0;font-size:1.25rem;font-weight:800;line-height:1.35;color:var(--num);letter-spacing:-.01em}
+.side-card h2{font-size:1rem;font-weight:700;color:var(--ink);margin:0 0 4px}
+.side-card h2.big{margin:0;font-size:1.25rem;font-weight:800;line-height:1.4;color:var(--num);letter-spacing:-.01em}
+.side-card h2.big span{font-size:.875rem;font-weight:600;color:var(--muted);letter-spacing:0}
 .side-card .btn{margin-top:16px}
 .side-card p.small{margin:4px 0 0}
 .side-list{padding:4px 20px}
@@ -194,8 +199,6 @@ h2{font-size:1.125rem;margin:0;font-weight:700;letter-spacing:-.01em}
   .area .x,.area .p,.area .r{text-align:right;font-size:.875rem;color:var(--ink)}
   .area .x:empty{display:block}
   .area .u{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
-  .area.ox-row{grid-template-columns:minmax(0,1fr) auto 64px 64px}
-  .area.ox-row .m{display:block;text-align:right}
 }
 
 /* 첫 방문 소개 */
@@ -241,6 +244,10 @@ h2{font-size:1.125rem;margin:0;font-weight:700;letter-spacing:-.01em}
 .oxbtn .cm{position:absolute;top:8px;right:8px}
 .oxbtn[data-ox="1"]{color:var(--good)}
 .oxbtn[data-ox="0"]{color:var(--bad)}
+/* 답한 뒤: 글자색은 틴트(상태)를 따른다. 고르지 않은 오답 쪽은 흐리게 */
+.oxbtn:disabled{color:var(--muted)}
+.oxbtn.correct{color:var(--good)}
+.oxbtn.wrong{color:var(--bad)}
 .streak{font-size:.75rem;font-weight:700;color:var(--muted);padding:2px 8px;border-radius:var(--r-xs);border:1px solid var(--line);background:var(--surface);white-space:nowrap;flex:none}
 .streak.on{color:var(--good);border-color:var(--good);background:var(--good-soft)}
 .oxsum{margin:0;font-weight:700}
@@ -270,7 +277,7 @@ h2{font-size:1.125rem;margin:0;font-weight:700;letter-spacing:-.01em}
 .qnav .btn{min-height:52px}
 .qnav .btn.primary{flex:1}
 .kbd{display:none;font-size:.75rem;color:var(--muted);text-align:center;margin-top:8px}
-@media (hover:hover){.kbd{display:block}}
+@media (hover:hover) and (min-width:600px){.kbd{display:block}}
 .mockinfo{margin:0}
 
 /* 해설: 리포트 본문처럼 흰 면 위 괘선과 옅은 틴트 상자 */
