@@ -9,6 +9,7 @@
 //   - 공백과 구두점을 지우고 영문은 소문자로 바꾼 뒤 15자 n-gram을 비교한다(원문 n-gram 집합 하나, 데이터는 한 번 훑기)
 //   - 겹친 n-gram이 이어지면 한 구간으로 묶고, 화면에는 데이터 쪽 원래 글을 보여 준다
 //   - 구간 안 한글이 6자(MIN_KO) 미만이면 버린다(영문 용어명만 겹친 경우)
+//   - 구간에서 법령·규정 공식 명칭(EXEMPT)을 빼고 남은 조각이 모두 15자 미만이면 버린다
 //   - 제외: 용어집(data/glossary.js)의 full·ko, 그림(data/figures.js) 제목, 법령 조문 표기("자본시장법 제9조", "제5항", "제3호").
 //     시험 문형 상투구("~에 관한 설명으로 옳지 않은 것은" 같은 문장 꼬리, STEMS)는 원문과 데이터 양쪽에서 뺀다.
 //     제외한 글자는 끊김 표시로 바꿔 n-gram이 그 위를 걸치지 못하게 한다(지운 앞뒤 글자가 붙어 새 n-gram이 생기지 않게)
@@ -24,6 +25,24 @@ const N = 15;
 // 겹친 구간 안의 한글이 이 수보다 적으면 겹침으로 세지 않는다. "Yield Curve Butterfly" 같은 영문 용어명은 표현이 아니라 명칭이다
 const MIN_KO = 6;
 const koCount = t => (String(t).match(/[가-힣]/g) || []).length;
+// 법령·규정의 공식 명칭. 겹친 구간에서 이 명칭을 빼고 남은 조각이 모두 15자 미만이면 겹침으로 세지 않는다
+// (명칭만 같으면 제외, 명칭 뒤에 문장이 이어져 15자 이상 같으면 검출). 늘리려면 여기에 정규식을 더한다(g 플래그 필수)
+// W: 명칭 앞쪽 낱말(공백으로 끝남). 조사(은·는·이·가·을·를·도)나 용언 어미(다·며·고·서·면·할·된·때·여)로 끝나는 낱말은
+// 문장 성분이라 명칭에 넣지 않는다(명칭 앞 문장이 명칭으로 묻히지 않게). 앞쪽 낱말은 8개까지.
+// A: 꼬리 바로 앞에 붙은 글자(등에 관한, 금융투자업규정). 낱말 경계를 공백으로만 나눠 정규식 되돌림이 폭증하지 않게 한다
+const W = "(?:[가-힣A-Za-z0-9·]+(?<![은는이가을를도다며고서면할된때여])\\s+)";
+const A = "[가-힣A-Za-z0-9·]*";
+const EXEMPT = [
+  new RegExp(`${W}{0,8}${A}에\\s*관한\\s*(?:법률|규정)(?:\\s*시행(?:령|규칙))?`, "g"),
+  new RegExp(`${W}{0,8}${A}특별조치법(?:\\s*시행(?:령|규칙))?`, "g"),
+  new RegExp(`${W}{0,8}${A}시행(?:령|규칙)`, "g"),
+  new RegExp(`${W}{0,8}${A}(?:법률|특별법|규정)\\s*$`, "g")   // 구간이 법률·특별법·규정으로 끝나는 명사구
+];
+function exempt(text){
+  let t = String(text);
+  EXEMPT.forEach(r => { r.lastIndex = 0; t = t.replace(r, CUT); });
+  return t.split(CUT).every(p => normalize(p).t.length < N);
+}
 const CUT = "\u0000";   // 제외 구간 표시. n-gram에 들어가면 건너뛴다
 const SKIP = /[\s\p{P}]/u;
 const FIELDS = ["q", "choices", "explain", "memo", "practice", "concept", "choiceNotes", "calc", "case"];
@@ -96,7 +115,7 @@ function findIn(s, set, masker, names){
     else { flush(); start = i; end = i + N; file = f; }
   }
   flush();
-  return out.filter(h => koCount(h.text) >= MIN_KO);   // 최종 단계: 영문 명칭만 겹친 구간은 버린다
+  return out.filter(h => koCount(h.text) >= MIN_KO && !exempt(h.text));   // 최종 단계: 영문 명칭만, 법령 명칭만 겹친 구간은 버린다
 }
 // 문제 하나의 검사 대상 글을 [필드 이름, 글]로 펼친다
 function fieldsOf(q){
@@ -178,5 +197,5 @@ function main(){
   process.exit(r.hits.length ? 1 : 0);
 }
 
-module.exports = {run, normalize, findIn, indexSources, makeMasker, fieldsOf, parseArgs, STEMS, N, MIN_KO};
+module.exports = {run, normalize, findIn, indexSources, makeMasker, fieldsOf, parseArgs, STEMS, EXEMPT, exempt, N, MIN_KO};
 if(require.main === module) main();

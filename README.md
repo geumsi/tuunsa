@@ -74,6 +74,7 @@ tools/overlap.js        원문 대조. node tools/overlap.js <원문 txt 폴더>
                         용어집 full·ko, 그림 제목, 법령 조문 표기(자본시장법 제9조, 제5항)는 비교에서 뺀다
                         시험 문형 고정 구절("에 관한 설명으로 옳지 않은 것은", "다음 중" 등, overlap.js 상단 STEMS)도 뺀다
                         겹친 구간 안 한글이 6자 미만이면(영문 용어명만 같은 경우) 겹침으로 세지 않는다
+                        법령·규정 공식 명칭(…에 관한 법률, 특별조치법, 시행령, …규정, overlap.js 상단 EXEMPT)만 같은 구간도 세지 않는다
 tools/sync-site.js      config.js를 고친 뒤 실행. index.html head, privacy·terms·404, manifest, robots, sitemap, ads.txt, og 이미지,
                         tools/hub/(허브 저장소용 초안)를 다시 만듦 (--check 검사만, --png og.png 다시 뽑기,
                         --url 주소 바꾸기, --cname tools/hub/CNAME 생성. 이 저장소 루트에는 CNAME을 만들지 않음)

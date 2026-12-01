@@ -134,3 +134,21 @@ test("영문 용어명만 겹치면(구간 안 한글 6자 미만) 세지 않고
   const s5 = "Credit Structure 가나다라마";
   assert.strictEqual(findIn(s5, indexSources([s5]), m, ["a"]).length, 0, "한글 5자는 세지 않는다");
 });
+
+test("법령 명칭(EXEMPT)만 겹치면 0건, 명칭 뒤나 앞에 문장이 이어져 15자 이상 같으면 검출", () => {
+  const {EXEMPT, exempt} = require("../tools/overlap.js");
+  assert.ok(EXEMPT.length >= 4 && EXEMPT.every(r => r.global), "목록은 g 정규식");
+  const m = makeMasker([]), name = "공간정보의 구축 및 관리 등에 관한 법률";
+  const src = `토지 면적은 ${name}에 따라 지적공부에 등록된 면적을 기준으로 한다. 세금은 증권거래세는 주권을 유상으로 양도할 때 부과하며 ${name}과 무관하다.`;
+  const set = indexSources([src]);
+  assert.ok(normalize(name).t.length >= 15, "명칭만으로 15자 이상인 사례");
+  assert.deepStrictEqual(findIn(`이 땅은 ${name}의 적용을 받는다.`, set, m, ["a"]), [], "명칭만 겹침");
+  const after = findIn(`${name}에 따라 지적공부에 등록된 면적을 기준으로 삼는다.`, set, m, ["a"]);
+  assert.strictEqual(after.length, 1);
+  assert.ok(after[0].text.includes("에 따라 지적공부에 등록된 면적을 기준으로"));
+  assert.deepStrictEqual(findIn(`${name}에 따라 지적공부에 등록된 면적을 쓴다.`, set, m, ["a"]), [], "명칭 뒤 14자는 세지 않는다");
+  const before = findIn(`증권거래세는 주권을 유상으로 양도할 때 부과하며 ${name}`, set, m, ["a"]);
+  assert.strictEqual(before.length, 1, "명칭 앞 문장이 명칭으로 묻히지 않는다");
+  ["자본시장과 금융투자업에 관한 법률 시행령", "조세특례제한법 시행령", "금융투자업규정", "부동산 거래신고 등에 관한 법률", "농어촌 구조개선 특별조치법"].forEach(t => assert.ok(exempt(t), t));
+  assert.ok(!exempt("증권거래세는 주권을 유상으로 양도할 때 부과한다"));
+});
