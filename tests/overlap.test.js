@@ -64,3 +64,49 @@ test("성능: 원문 20만 자와 데이터 20만 자를 1초 안에(15자 n-gra
   for(let i = 0; i < 1000; i++) findIn(w(200), set, m, ["a"]);
   assert.ok(Date.now() - t0 < 1000, `${Date.now() - t0}ms`);
 });
+
+// 시험 문형 상투구(STEMS) 제외, --area, --json
+const {parseArgs, STEMS} = require("../tools/overlap.js");
+test("문형 상투구: 문장 꼬리만 같으면 잡지 않고, 상투구 밖 15자 이상은 여전히 잡는다", () => {
+  const cases = [
+    ["금융투자업자의 업무에 관한 설명으로 옳은 것은?", "투자매매업자의 업무에 관한 설명으로 옳은 것은?"],
+    ["금융투자업자의 업무에 관한 설명으로 옳지 않은 것은?", "투자매매업자의 업무에 관한 설명으로 옳지 않은 것은?"],
+    ["듀레이션 계산에 쓰는 값으로 가장 적절한 것은?", "볼록성 계산에 쓰는 값으로 가장 적절한 것은?"],
+    ["다음 중 증권거래세 과세대상인 것은?", "다음 중 증권거래세 과세대상인 것은?"],
+    ["포트폴리오 보험전략 설명으로 가장 거리가 먼 것은?", "자산배분 보험전략 설명으로 가장 거리가 먼 것은?"],
+    ["투자 위험과 대응 수단을 올바르게 짝지은 것은?", "운용 위험과 대응 수단을 올바르게 짝지은 것은?"]
+  ];
+  const m = makeMasker([]);
+  cases.forEach(([src, data]) => {
+    // 상투구가 없다면 15자 이상 겹치는 사례인지 먼저 확인
+    const a = normalize(src).t, b = normalize(data).t;
+    let k = 0; while(k < a.length && a[a.length - 1 - k] === b[b.length - 1 - k]) k++;
+    assert.ok(k >= 15, `${data}: 공통 꼬리 ${k}자`);
+    assert.deepStrictEqual(findIn(data, indexSources([src]), m, ["a"]), [], data);
+  });
+  const src = "증권거래세는 주권을 유상으로 양도할 때 부과하는 국세이다. 이에 관한 설명으로 옳지 않은 것은?";
+  const hit = findIn("증권거래세는 주권을 유상으로 양도할 때 부과한다. 이에 관한 설명으로 옳지 않은 것은?", indexSources([src]), m, ["a"]);
+  assert.strictEqual(hit.length, 1);
+  assert.ok(hit[0].text.startsWith("증권거래세는 주권을 유상으로 양도할 때 부과") && !hit[0].text.includes("설명으로"));
+  assert.ok(STEMS.length >= 5 && STEMS.every(r => r.global), "상투구 목록은 g 정규식");
+});
+test("--area: 한 영역만 출력, 없는 영역은 오류. --json: 기계가 읽는 출력", () => {
+  const fs = require("fs"), os = require("os");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "overlap-"));
+  fs.readdirSync(path.join(FX, "data")).forEach(f => fs.copyFileSync(path.join(FX, "data", f), path.join(dir, f)));
+  fs.writeFileSync(path.join(dir, "s3_bond.js"), `window.QUIZ_DATA = window.QUIZ_DATA || {};
+window.QUIZ_DATA.s3_bond = {id:"s3_bond", subject:3, title:"채권", questions:[{id:"s3_bond_001", type:"ox", q:"듀레이션", answer:true, explain:"듀레이션은 채권 현금흐름의 가중평균 회수기간으로 금리 민감도를 나타낸다."}]};`);
+  const src = path.join(FX, "src");
+  assert.deepStrictEqual(run(src, dir).hits.map(h => h.id), ["s1_tax_001", "s1_tax_001", "s1_tax_c01", "s3_bond_001"]);
+  assert.deepStrictEqual(run(src, dir, {area:"s3_bond"}).hits.map(h => h.id), ["s3_bond_001"]);
+  assert.deepStrictEqual(run(src, dir, {area:"s1_tax"}).hits.map(h => h.id), ["s1_tax_001", "s1_tax_001", "s1_tax_c01"], "계산 문제도 그 영역");
+  assert.throws(() => run(src, dir, {area:"s9_none"}), /영역 없음/);
+  const j = spawnSync(process.execPath, [CLI, src, dir, "--area", "s3_bond", "--json"], {encoding:"utf8"});
+  assert.strictEqual(j.status, 1);
+  const o = JSON.parse(j.stdout);
+  assert.deepStrictEqual([o.area, o.hits.length, o.hits[0].field, o.hits[0].file], ["s3_bond", 1, "explain", path.join("sub", "문제집B.txt")]);
+  assert.strictEqual(spawnSync(process.execPath, [CLI, src, dir, "--area", "s9_none"], {encoding:"utf8"}).status, 2);
+  assert.strictEqual(spawnSync(process.execPath, [CLI, src, "--bogus"], {encoding:"utf8"}).status, 2);
+  assert.deepStrictEqual(parseArgs(["a", "--json", "--area", "s1_tax", "b"]), {pos:["a", "b"], area:"s1_tax", json:true});
+  fs.rmSync(dir, {recursive:true, force:true});
+});

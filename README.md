@@ -69,9 +69,10 @@ tools/check-data.js     문제은행 데이터 검사. node tools/check-data.js 
                         id 규칙(영역id_001, _c01 계산, _ox001 OX)과 중복, mc(보기 4개·정답 0~3·choiceNotes 4개), ox(정답 true/false·보기 없음),
                         q·explain, concept·vars·memo·fig 형식, em dash, 보기의 번호 참조(①, "2번 보기")를 검사. 오류가 있으면 종료 코드 1
                         공식 줄이 있는데 vars가 없으면 경고만(종료 코드 0)
-tools/overlap.js        원문 대조. node tools/overlap.js <원문 txt 폴더> [data 폴더]
+tools/overlap.js        원문 대조. node tools/overlap.js <원문 txt 폴더> [data 폴더] [--area 영역id] [--json]
                         공백·구두점을 지우고 원문과 15자 이상 같은 구간을 "문제id, 필드, 원문파일, 겹친 글자"로 찍는다. 겹침이 있으면 종료 코드 1
                         용어집 full·ko, 그림 제목, 법령 조문 표기(자본시장법 제9조, 제5항)는 비교에서 뺀다
+                        시험 문형 상투구("~에 관한 설명으로 옳지 않은 것은" 같은 문장 꼬리, overlap.js 상단 STEMS)도 뺀다
 tools/sync-site.js      config.js를 고친 뒤 실행. index.html head, privacy·terms·404, manifest, robots, sitemap, ads.txt, og 이미지,
                         tools/hub/(허브 저장소용 초안)를 다시 만듦 (--check 검사만, --png og.png 다시 뽑기,
                         --url 주소 바꾸기, --cname tools/hub/CNAME 생성. 이 저장소 루트에는 CNAME을 만들지 않음)

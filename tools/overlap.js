@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // 원문 대조 검사. 문제은행의 글이 참고 원문(txt)과 15자 이상 똑같은 구간이 있는지 찾는다(클린룸 규칙, docs/DECISIONS.md 2026-12-01).
-// 사용: node tools/overlap.js <원문 txt 폴더> [data 폴더]
+// 사용: node tools/overlap.js <원문 txt 폴더> [data 폴더] [--area 영역id] [--json]
+//   --area  출력을 한 영역(예: s1_tax, 계산 문제 포함)으로 제한한다
+//   --json  {area, sources, grams, hits:[{id, field, file, text}]} 한 덩어리로 출력한다
 //   원문 폴더 아래 .txt 파일을 모두(하위 폴더 포함) 읽는다. data 폴더 기본값은 이 저장소의 data/
 //   출력: 한 줄에 "문제id, 필드, 원문파일, 겹친 글자". 겹침이 하나라도 있으면 종료 코드 1
 // 비교 방법
 //   - 공백과 구두점을 지우고 영문은 소문자로 바꾼 뒤 15자 n-gram을 비교한다(원문 n-gram 집합 하나, 데이터는 한 번 훑기)
 //   - 겹친 n-gram이 이어지면 한 구간으로 묶고, 화면에는 데이터 쪽 원래 글을 보여 준다
 //   - 제외: 용어집(data/glossary.js)의 full·ko, 그림(data/figures.js) 제목, 법령 조문 표기("자본시장법 제9조", "제5항", "제3호").
-//     제외한 글자는 끊김 표시로 바꿔 n-gram이 그 위를 걸치지 못하게 한다
+//     시험 문형 상투구("~에 관한 설명으로 옳지 않은 것은" 같은 문장 꼬리, STEMS)는 원문과 데이터 양쪽에서 뺀다.
+//     제외한 글자는 끊김 표시로 바꿔 n-gram이 그 위를 걸치지 못하게 한다(지운 앞뒤 글자가 붙어 새 n-gram이 생기지 않게)
 // 검사 필드: q, choices, explain, memo, practice, concept, choiceNotes 각 칸, calc 각 칸, case.title·text
 "use strict";
 const fs = require("fs");
@@ -22,6 +25,20 @@ const SKIP = /[\s\p{P}]/u;
 const FIELDS = ["q", "choices", "explain", "memo", "practice", "concept", "choiceNotes", "calc", "case"];
 const CASE_KEYS = ["title", "text"];
 // 법령 조문 표기: 법령명(바로 앞 낱말) + 제n조(의n), 또는 제n조·제n항·제n호 단독
+// 시험 문형 상투구. 문제 글 꼬리에 흔히 붙어 원문과 우연히 겹치므로 비교에서 뺀다. 늘리려면 여기에 정규식을 더한다(g 플래그 필수)
+const STEMS = [
+  /(?:에\s*(?:관한|대한)\s*)?설명으로\s*(?:가장\s*)?(?:옳은|옳지\s*않은|맞는|틀린|바른|바르지\s*않은|적절한|적절하지\s*않은|타당한|타당하지\s*않은)\s*것은/g,
+  /(?:으로|로)\s*가장\s*(?:적절한|적절하지\s*않은|옳은|옳지\s*않은|타당한|거리가\s*먼)\s*것은/g,
+  /설명으로\s*가장\s*거리가\s*먼\s*것은/g,
+  /(?:올바르게|바르게|옳게|적절하게)\s*짝지은\s*것은/g,
+  /다음\s*중\s*[^.?!\n]{0,30}?것은/g
+];
+// STEMS만 표시하는 mask(원문 쪽)
+function stemMask(s){
+  const m = new Uint8Array(s.length);
+  STEMS.forEach(r => { r.lastIndex = 0; let x; while((x = r.exec(s))){ if(!x[0].length){ r.lastIndex++; continue; } m.fill(1, x.index, x.index + x[0].length); } });
+  return m;
+}
 const LAW = /[가-힣A-Za-z]*(?:법|법률|령|규정|규칙)\s*제\s*\d+\s*조(?:\s*의\s*\d+)?|제\s*\d+\s*(?:조(?:\s*의\s*\d+)?|항|호)/g;
 
 // 글을 비교용으로 바꾼다. mask(원래 글자 위치 → 제외 여부)가 있으면 제외 글자를 CUT 하나로 바꾼다.
@@ -43,7 +60,7 @@ function makeMasker(phrases){
   return s => {
     const m = new Uint8Array(s.length);
     const mark = r => { if(!r) return; r.lastIndex = 0; let x; while((x = r.exec(s))){ if(!x[0].length){ r.lastIndex++; continue; } m.fill(1, x.index, x.index + x[0].length); } };
-    mark(re); mark(LAW);
+    mark(re); mark(LAW); STEMS.forEach(mark);
     return m;
   };
 }
@@ -52,8 +69,8 @@ function makeMasker(phrases){
 function indexSources(texts){
   const set = new Map();
   texts.forEach((s, fi) => {
-    const t = normalize(s).t;
-    for(let i = 0; i + N <= t.length; i++){ const g = t.substr(i, N); if(!set.has(g)) set.set(g, fi); }
+    const t = normalize(s, stemMask(s)).t;
+    for(let i = 0; i + N <= t.length; i++){ const g = t.substr(i, N); if(!g.includes(CUT) && !set.has(g)) set.set(g, fi); }
   });
   return set;
 }
@@ -107,7 +124,9 @@ function exclusions(dataDir){
 }
 
 // 원문 폴더와 data 폴더를 받아 겹침 목록을 돌려준다. [{id, field, file, text}]
-function run(srcDir, dataDir){
+// opt.area: 이 영역 문제만 검사(없는 영역 id면 오류)
+function run(srcDir, dataDir, opt){
+  opt = opt || {};
   dataDir = dataDir || path.join(ROOT, "data");
   const files = listTxt(srcDir);
   if(!files.length) throw new Error("원문 txt 파일이 없음: " + srcDir);
@@ -116,20 +135,40 @@ function run(srcDir, dataDir){
   const dataFiles = fs.readdirSync(dataDir).filter(f => /^s\d_.+\.js$/.test(f) || f === "calc.js").sort().map(f => path.join(dataDir, f));
   const {areas, errors} = loadFiles(dataFiles);
   if(errors.length) throw new Error(errors.join("\n"));
+  if(opt.area && !areas.some(a => a.id === opt.area)) throw new Error(`영역 없음: ${opt.area} (있는 영역: ${areas.map(a => a.id).join(", ")})`);
   const masker = makeMasker(exclusions(dataDir)), hits = [];
-  areas.forEach(a => a.questions.forEach(q => fieldsOf(q).forEach(([field, s]) =>
+  areas.filter(a => !opt.area || a.id === opt.area).forEach(a => a.questions.forEach(q => fieldsOf(q).forEach(([field, s]) =>
     findIn(s, set, masker, names).forEach(h => hits.push({id: q.id, field, file: h.file, text: h.text})))));
   return {hits, sources: files.length, grams: set.size};
 }
 
+// 인자: 자리 인자 2개(원문 폴더, data 폴더)와 --area 영역id, --json
+function parseArgs(argv){
+  const o = {pos:[], area:null, json:false};
+  for(let i = 0; i < argv.length; i++){
+    const a = argv[i];
+    if(a === "--json") o.json = true;
+    else if(a === "--area"){ o.area = argv[++i]; if(!/^[A-Za-z0-9_]+$/.test(o.area || "")) throw new Error("--area 뒤에 영역 id(예: s1_tax)"); }
+    else if(a.startsWith("--")) throw new Error("알 수 없는 옵션: " + a);
+    else o.pos.push(a);
+  }
+  return o;
+}
 function main(){
-  const [src, data] = process.argv.slice(2);
-  if(!src){ console.error("사용: node tools/overlap.js <원문 txt 폴더> [data 폴더]"); process.exit(2); }
-  const t0 = Date.now(), r = run(path.resolve(src), data && path.resolve(data));
-  r.hits.forEach(h => console.log(`${h.id}, ${h.field}, ${h.file}, ${JSON.stringify(h.text)}`));
-  console.log(`원문 ${r.sources}개(n-gram ${r.grams}개) 대조, 겹침 ${r.hits.length}건, ${Date.now() - t0}ms`);
+  let o;
+  try{ o = parseArgs(process.argv.slice(2)); }catch(e){ console.error(e.message); process.exit(2); }
+  const [src, data] = o.pos;
+  if(!src){ console.error("사용: node tools/overlap.js <원문 txt 폴더> [data 폴더] [--area 영역id] [--json]"); process.exit(2); }
+  const t0 = Date.now();
+  let r;
+  try{ r = run(path.resolve(src), data && path.resolve(data), {area:o.area}); }catch(e){ console.error(e.message); process.exit(2); }
+  if(o.json) console.log(JSON.stringify({area:o.area, sources:r.sources, grams:r.grams, hits:r.hits}, null, 1));
+  else {
+    r.hits.forEach(h => console.log(`${h.id}, ${h.field}, ${h.file}, ${JSON.stringify(h.text)}`));
+    console.log(`원문 ${r.sources}개(n-gram ${r.grams}개) 대조${o.area ? `, 영역 ${o.area}` : ""}, 겹침 ${r.hits.length}건, ${Date.now() - t0}ms`);
+  }
   process.exit(r.hits.length ? 1 : 0);
 }
 
-module.exports = {run, normalize, findIn, indexSources, makeMasker, fieldsOf, N};
+module.exports = {run, normalize, findIn, indexSources, makeMasker, fieldsOf, parseArgs, STEMS, N};
 if(require.main === module) main();
