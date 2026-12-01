@@ -151,3 +151,7 @@ test("개념 상자 제목: 기본(앱)은 h3, 정적 페이지는 h2", () => {
   assert.ok(R.conceptHtml({concept:"x"}, {}, null).includes("<h3>개념</h3>"));
   assert.ok(R.conceptHtml({concept:"x"}, {}, null, "h2").includes("<h2>개념</h2>"));
 });
+test("공식 상자: 좁은 화면(폰)에서는 낱말 사이에서 줄바꿈해 잘리지 않는다", () => {
+  const css = require("fs").readFileSync(require("path").join(__dirname, "..", "style.css"), "utf8");
+  assert.ok(/@media \(max-width:599px\)\{\.fx\{white-space:pre-wrap;text-align:left\}\}/.test(css));
+});

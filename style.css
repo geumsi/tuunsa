@@ -345,6 +345,8 @@ kbd{display:inline-block;min-width:1.7em;padding:0 6px;margin:0 1px;border:1px s
     radial-gradient(farthest-side at 0 50%,var(--fxs),transparent) left/12px 100% no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%,var(--fxs),transparent) right/12px 100% no-repeat scroll,
     var(--surface);font:600 .9rem/1.6 var(--mono);text-align:center;white-space:pre;overflow-x:auto}
+/* 좁은 화면(폰)에서는 긴 공식을 낱말 사이에서 줄바꿈해 잘리지 않게 한다. 끊을 곳이 없는 긴 토큰은 위 가로 스크롤과 그림자로 */
+@media (max-width:599px){.fx{white-space:pre-wrap;text-align:left}}
 .figbox{margin:0 0 16px;padding:12px;border-radius:var(--r);background:var(--surface);border:1px solid var(--line);color:var(--fg)}
 .fig-svg{overflow-x:auto}
 /* 좁은 화면: 그림 글자가 12px 이상이려면 그림 폭이 300px 이상이어야 한다(viewBox 340, 글자 13~16 단위).
