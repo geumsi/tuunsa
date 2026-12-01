@@ -119,6 +119,16 @@ const caseWords = q => String(q.case && q.case.title || "").split(/[\s·,()\[\]�
 const metaSafeQ = q => !(q.case && q.case.type === "real") || !caseWords(q).some(t => q.q.includes(t));
 // 해설 첫 문장
 const firstSentence = t => String(t || "").split("\n")[0].split(/(?<=다\.)\s/)[0];
+// OX description: "틀린 문장이다."·"X." 같은 판정 문장은 건너뛴다. 정답이 X면 문제 글(틀린 사실)을 싣지 않고
+// 해설의 "맞는 문장은 …" 문장, 없으면 개념 첫 문장을 쓴다. 둘 다 없으면 빈 값(호출하는 쪽이 영역 안내 문구로 채움)
+const VERDICT = /^(?:정답은?\s*)?[OX]\.$|^(?:옳은|맞는|틀린|바른|잘못된)\s*(?:문장|설명|내용)이다\.$|^(?:옳다|맞다|틀리다|틀렸다)\.$/;
+const flat = t => String(t || "").split("\n").filter(l => l.trim() && !/^\$ /.test(l)).map(l => l.replace(/^·\s*/, "")).join(" ");
+const sentences = t => flat(t).split(/(?<=다\.|^[OX]\.)\s+/).map(x => x.trim()).filter(Boolean);
+function oxDesc(q){
+  if(q.answer === true) return sentences(q.explain).find(x => !VERDICT.test(x)) || sentences(q.concept)[0] || q.q;
+  const m = /(?:맞는|옳은|바른) (?:문장|설명)은 .*?다\.(?=\s|$)/.exec(flat(q.explain));
+  return m ? m[0] : sentences(q.concept)[0] || "";
+}
 
 // 위계(디자인팀 3장): 빵부스러기 > 비공식 안내 > 문제 > 접힌 정답·해설 > 이 영역 이어서 풀기 > 광고 > 같은 영역 다른 문제 > 이전·다음
 function questionPage(ctx, area, q, i){
@@ -129,7 +139,8 @@ function questionPage(ctx, area, q, i){
   // OX 문제는 제목 앞에 [OX]를 붙인다(검색 결과에서 4지선다와 구분)
   const title = safe ? `${ox ? "[OX] " : ""}${cut(q.q, 40)} · ${area.title} | ${SITE.fullName(cfg)}` : `${area.title} ${ox ? "OX " : ""}연습문제 ${i + 1}번 | ${SITE.fullName(cfg)}`;
   const desc = !safe ? `투자자산운용사 ${area.title} ${ox ? "OX " : ""}연습문제 ${i + 1}번. ${ox ? "O·X" : "보기"}와 정답·해설.`
-    : cut(opt.hideAnswer || real ? `투자자산운용사 ${area.title} 연습문제. ${q.q}` : firstSentence(q.explain) || q.q, 120);
+    : cut(opt.hideAnswer || real ? `투자자산운용사 ${area.title} 연습문제. ${q.q}`
+      : ox ? oxDesc(q) || `투자자산운용사 ${area.title} OX 연습문제. O·X와 정답·해설.` : firstSentence(q.explain) || q.q, 120);
   const choices = q.type === "mc" ? `<ol class="ch">${q.choices.map(c => `<li><span>${esc(c)}</span></li>`).join("")}</ol>` : `<p class="muted small">O·X 문제: 맞으면 O, 틀리면 X</p>`;
   const answer = opt.hideAnswer ? "" : `<details><summary>정답과 해설 보기</summary>${explainHtml(cfg, q, url, ctx.extras, area.id)}</details>`;
   // 같은 영역 다른 문제 5개: 이 문제 다음부터 차례로(끝이면 처음으로 돌아감)

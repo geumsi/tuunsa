@@ -210,6 +210,15 @@ test("OX 페이지 메타: 제목에 [OX], description, JSON-LD True/False와 �
   const m = build(area([mc]), cfg, opt(), {})["s1_tax/001.html"];
   assert.ok(!m.includes("[OX]"), "4지선다 제목에는 없음");
 });
+test("OX description: 판정 문장은 건너뛰고, 정답 X면 틀린 문제 글 대신 맞는 문장(없으면 개념 첫 문장)", () => {
+  const desc = q => /<meta name="description" content="([^"]*)"/.exec(build(area([q]), cfg, opt(), {})["s1_tax/" + q.id.slice(7) + ".html"])[1];
+  assert.strictEqual(desc({id:"s1_tax_ox003", type:"ox", q:"맞는 글", answer:true, explain:"맞는 문장이다. 대물변제도 유상양도다. 더 있다."}), "대물변제도 유상양도다.");
+  assert.strictEqual(desc({id:"s1_tax_ox004", type:"ox", q:"채권 양도는 과세된다.", answer:false, explain:"X. 채권은 과세대상이 아니다. 맞는 문장은 '채권 양도에는 증권거래세가 없다'이다. 덧붙임이다."}),
+    "맞는 문장은 &#39;채권 양도에는 증권거래세가 없다&#39;이다.");
+  const f = desc({id:"s1_tax_ox005", type:"ox", q:"주식 양도는 비과세다.", answer:false, explain:"틀린 문장이다. 주식 양도는 비과세다라는 말은 틀렸다.", concept:"주권 양도에는 증권거래세가 붙는다. 세율은 따로 본다.\n$ 세액 = 양도가액 × 세율"});
+  assert.strictEqual(f, "주권 양도에는 증권거래세가 붙는다.");
+  assert.ok(!desc({id:"s1_tax_ox006", type:"ox", q:"틀린 사실 문장.", answer:false, explain:"틀렸다."}).includes("틀린 사실"), "맞는 문장·개념이 없어도 문제 글은 싣지 않음");
+});
 test("OX 포함 q/ 생성: 실제 데이터 + 가짜 OX 26문항, 페이지·사이트맵·영역 목록", () => {
   const vm = require("vm"), fs = require("fs"), path = require("path");
   const areas = loadData(), byId = {};
