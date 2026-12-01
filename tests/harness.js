@@ -21,9 +21,12 @@ function stub(){
   });
   return p;
 }
-// store: localStorage 초기값, opt.hash: 처음 주소 해시, opt.pre: 모든 스크립트보다 먼저, opt.beforeApp: 데이터를 읽은 뒤 app.js 직전에 실행할 코드
+// store: localStorage 초기값(데이터 버전 키는 기본으로 지금 버전), opt.noVer: 버전 키를 넣지 않음, opt.hash: 처음 주소 해시, opt.pre: 모든 스크립트보다 먼저, opt.beforeApp: 데이터를 읽은 뒤 app.js 직전에 실행할 코드
+// 저장된 데이터 버전이 앱과 다르면 학습 기록을 비우므로, 기본으로 지금 버전을 넣어 둔다. opt.noVer면 넣지 않는다(옛 버전 사용자 흉내)
+const DATA_VER = /const DATA_VER = "([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, "app.js"), "utf8"))[1];
 function boot(store, opt){
   opt = opt || {};
+  if(!opt.noVer && !("tuunsa-data-ver" in store)) store["tuunsa-data-ver"] = JSON.stringify(DATA_VER);
   const els = {}, docL = {}, winL = {};
   const doc = stub();
   const on = (m) => (type, fn) => { (m[type] = m[type] || []).push(fn); };
@@ -58,4 +61,4 @@ function boot(store, opt){
   };
 }
 const text = h => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-module.exports = {boot, text, ROOT};
+module.exports = {boot, text, ROOT, DATA_VER};

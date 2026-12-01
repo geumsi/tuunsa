@@ -95,3 +95,54 @@ test("다른 탭이 손상된 날짜별 기록을 쓰면 무시하고 연속 학
   app.emit("storage", {key:"tuunsa-days", newValue:null});
   assert.strictEqual(streak(), "0", "키 삭제는 기록 지우기");
 });
+
+// 문제은행 데이터 버전이 바뀌면 학습 기록만 한 번 비우고 설정은 남긴다(QA 3차 M1, 오너 결정)
+const NOTE = "문제은행이 새로 바뀌어 지난 학습 기록을 초기화했습니다";
+const oldStore = ver => Object.assign(ver ? {"tuunsa-data-ver": JSON.stringify(ver)} : {}, {
+  "tuunsa-stats": JSON.stringify({s1_tax_001:{c:0, w:1, last:0, t:1}, s1_tax_ox001:{c:1, w:0, last:1, t:2}}),
+  "tuunsa-session": JSON.stringify({mode:"area", title:"세제", i:1, ans:{0:1}, startedAt:1, items:[{qid:"s1_tax_001", order:[0,1,2,3]}, {qid:"s1_tax_002", order:[0,1,2,3]}]}),
+  "tuunsa-mock": JSON.stringify({runs:2, seen:{s1_tax_001:1}}),
+  "tuunsa-days": JSON.stringify({"2026-11-30": {n:3, c:2, u:3, a:{}}}),
+  "tuunsa-opts": JSON.stringify({shuffleQ:false, oxN:10}), "tuunsa-theme": JSON.stringify("dark"), "tuunsa-work": "false"});
+const REC = ["tuunsa-stats", "tuunsa-session", "tuunsa-mock", "tuunsa-days"];
+test("데이터 버전이 다르거나 없으면 학습 기록(문제별·OX·세션·모의고사·날짜별)을 비우고 설정은 남긴다", () => {
+  const {boot: b, DATA_VER} = require("./harness.js");
+  [null, "2026-11-r1"].forEach(ver => {
+    const store = oldStore(ver), app = b(store, {noVer: true});
+    REC.forEach(k => assert.ok(!(k in store), `${ver}: ${k} 삭제`));
+    assert.deepStrictEqual([store["tuunsa-opts"], store["tuunsa-theme"], store["tuunsa-work"]], [JSON.stringify({shuffleQ:false, oxN:10}), JSON.stringify("dark"), "false"], "설정 유지");
+    assert.strictEqual(store["tuunsa-data-ver"], JSON.stringify(DATA_VER));
+    const v = app.view();
+    assert.ok(text(v).includes(NOTE) && v.includes('id="resetNoteOk"'), "안내 표시");
+    assert.ok(!v.includes('id="resume"') && !v.includes('id="wrong"'), "이어 풀기·오답노트 없음");
+  });
+});
+test("같은 데이터 버전이면 기록을 그대로 두고 안내도 없다", () => {
+  const {boot: b, DATA_VER} = require("./harness.js");
+  const store = oldStore(DATA_VER), before = JSON.stringify(REC.map(k => store[k]));
+  const v = b(store).view();
+  assert.strictEqual(JSON.stringify(REC.map(k => store[k])), before);
+  assert.ok(v.includes('id="resume"') && !text(v).includes(NOTE));
+});
+test("초기화 안내는 한 번: 확인을 누르면 사라지고 다시 열어도 안 뜨며, 그 뒤 기록은 지우지 않는다", () => {
+  const {boot: b} = require("./harness.js");
+  const store = oldStore("2026-11-r1");
+  const app = b(store, {noVer: true});
+  app.els.resetNoteOk.onclick();
+  assert.ok(!text(app.view()).includes(NOTE) && !("tuunsa-reset-note" in store));
+  store["tuunsa-stats"] = JSON.stringify({s1_tax_001:{c:1, w:0, last:1, t:3}});   // 새 버전에서 푼 기록
+  const again = b(store).view();
+  assert.ok(!text(again).includes(NOTE));
+  assert.ok(JSON.parse(store["tuunsa-stats"]).s1_tax_001, "새 버전 기록은 남음");
+});
+test("기록이 없던 첫 방문은 버전만 저장하고 안내를 띄우지 않는다, 업무모드 안내는 중립 낱말", () => {
+  const {boot: b, DATA_VER} = require("./harness.js");
+  const store = {};
+  assert.ok(!text(b(store, {noVer: true}).view()).includes(NOTE));
+  assert.strictEqual(store["tuunsa-data-ver"], JSON.stringify(DATA_VER));
+  assert.ok(!("tuunsa-reset-note" in store));
+  const w = Object.assign(oldStore("2026-11-r1"), {"tuunsa-work": "true"});
+  const t = text(b(w, {noVer: true}).view());
+  assert.ok(t.includes("자료가 새로 바뀌어 지난 기록을 초기화했습니다"));
+  assert.deepStrictEqual(t.match(BANNED) || [], []);
+});

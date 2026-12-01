@@ -39,9 +39,25 @@ const oxOf = id => D[id].questions.filter(isOx);
 const areaColor = id => subjOf(D[id].subject).color;
 
 /* ---------- storage ---------- */
-const K = {stats:"tuunsa-stats", sess:"tuunsa-session", opts:"tuunsa-opts", theme:"tuunsa-theme", mock:"tuunsa-mock", work:"tuunsa-work", days:"tuunsa-days"};
+const K = {stats:"tuunsa-stats", sess:"tuunsa-session", opts:"tuunsa-opts", theme:"tuunsa-theme", mock:"tuunsa-mock", work:"tuunsa-work", days:"tuunsa-days",
+  ver:"tuunsa-data-ver", resetNote:"tuunsa-reset-note"};
 function load(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; }catch(e){ return d; } }
 function save(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+// 문제은행 데이터 버전. 같은 id의 문제 내용이 바뀌는 개편(2026-12 콘텐츠 2차, 옛 id 413개가 다른 문제가 됨)마다 올린다.
+// 저장된 버전과 다르면 학습 기록(문제별·OX 기록, 이어 풀기 세션, 모의고사 출제 이력, 날짜별 기록)을 한 번 비운다.
+// 테마·옵션·업무모드 설정은 남긴다. 기록이 있던 브라우저에만 홈에 안내를 한 번 띄운다(닫으면 다시 안 뜸).
+// 키를 지우는 방식이라 열려 있는 다른 탭도 storage 이벤트(newValue null)로 메모리 기록을 비운다.
+const DATA_VER = "2026-12-r2";
+(function resetOnNewData(){
+  try{
+    if(localStorage.getItem(K.ver) === JSON.stringify(DATA_VER)) return;
+    const rec = [K.stats, K.sess, K.mock, K.days];
+    const had = rec.some(k => { const v = load(k, null); return v && typeof v === "object" && Object.keys(v).length > 0; });
+    rec.forEach(k => localStorage.removeItem(k));
+    if(had) save(K.resetNote, DATA_VER);
+    save(K.ver, DATA_VER);
+  }catch(e){}   // 저장소를 못 쓰는 브라우저(사생활 보호 모드 등)는 기록도 없으므로 그냥 넘어간다
+})();
 // 저장값은 state.js로 타입·범위·알려진 id를 검사하고, 어긋나면 버린다(같은 출처의 다른 페이지가 바꿔 넣을 수 있음).
 const V = window.TuunsaState;
 const hasQ = id => typeof id === "string" && V.own(Q, id), isMc = id => Q[id].type === "mc";
@@ -338,6 +354,12 @@ function renderHome(){
     </section>`;
   }
 
+  // 문제은행 개편으로 기록을 비운 브라우저에만 한 번 보이는 안내. 확인을 누르면 지운다
+  if(load(K.resetNote, null) === DATA_VER) side = `<section class="card side-card" role="status" id="resetNoteCard">
+      <p class="small">${T("문제은행이 새로 바뀌어 지난 학습 기록을 초기화했습니다.", "자료가 새로 바뀌어 지난 기록을 초기화했습니다.")}</p>
+      <button class="btn block" id="resetNoteOk">${T("확인", "확인")}</button>
+    </section>` + side;
+
   // 왼쪽(폰에서는 아래): 과목별 영역 목록. 한 줄에 이름, 시험 문항 수, 푼 수, 정답률, 7일 추세선, 상태 배지
   let toc = "";
   SUBJECTS.slice().sort((a,b) => (a.n||9) - (b.n||9)).forEach(s => {
@@ -373,6 +395,7 @@ function renderHome(){
     S.i = n < 0 ? S.items.length : n; save(K.sess, S); renderQuiz();
   });
   on("cont", () => continueArea(contArea));
+  on("resetNoteOk", () => { localStorage.removeItem(K.resetNote); renderHome(); });
   on("mock", startMock); on("wrong", startWrong); on("calc", startCalc);
   on("pick", () => { const el = $view.querySelector(".subject"); if(el) el.scrollIntoView({behavior: REDUCED() ? "auto" : "smooth", block:"start"}); });
   on("workInfo", () => toast("업무모드: 화면 색을 무채색으로 바꾸고 제목을 간단하게 표시합니다. 화면 가리기: Esc 두 번으로 잠시 화면을 가립니다."));
