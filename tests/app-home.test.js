@@ -81,3 +81,17 @@ test("지표 띠: 어제 대비 변화량(정답률 %p, 연속 학습일, 남은
   const none = b({}).view();
   assert.ok(none.includes('class="delta zero"'), "기록이 없으면 흐린 표시");
 });
+test("다른 탭이 손상된 날짜별 기록을 쓰면 무시하고 연속 학습일을 지킨다, 키를 지우면(기록 지우기) 비운다", () => {
+  const {boot: b} = require("./harness.js");
+  const d = new Date(); d.setHours(12);
+  const today = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const app = b({"tuunsa-days": JSON.stringify({[today]: {n:3, c:2, u:3, a:{}}})});
+  const streak = () => /연속 학습일[^]*?<b>(\d+)<\/b>/.exec(app.view())[1];
+  assert.strictEqual(streak(), "1");
+  ["{깨진 JSON", "[]", "{}", JSON.stringify({"<b>x</b>": {n:1, c:1, u:1}}), "null"].forEach(v => {
+    app.emit("storage", {key:"tuunsa-days", newValue:v});
+    assert.strictEqual(streak(), "1", "손상 값 무시: " + v);
+  });
+  app.emit("storage", {key:"tuunsa-days", newValue:null});
+  assert.strictEqual(streak(), "0", "키 삭제는 기록 지우기");
+});

@@ -51,6 +51,8 @@ function boot(store, opt){
     els, store, ctx,
     view: () => els.view.innerHTML,
     key: (k, code) => (docL.keydown || []).forEach(fn => fn({key: k, code: code || "", preventDefault(){}, target: {}})),
+    // window 이벤트(예: 다른 탭의 storage)를 보낸다. storage 이벤트면 storageArea를 이 탭의 localStorage로 채운다
+    emit: (type, ev) => (winL[type] || []).forEach(fn => fn(Object.assign(type === "storage" ? {storageArea: ls} : {}, ev))),
     go: hash => { win.location.hash = hash; (winL.hashchange || []).forEach(fn => fn({})); },
     stats: () => JSON.parse(store["tuunsa-stats"] || "{}")
   };

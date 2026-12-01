@@ -939,11 +939,12 @@ document.addEventListener("keydown", e => {
 });
 
 // 다른 탭이 기록을 바꾸면 메모리 값과 합친다. 빈 값이면(기록 지우기) 이 탭도 비운다.
+// 날짜별 기록은 키를 지웠을 때(newValue null, 기록 지우기)만 비우고, 형식이 틀린 값은 무시한다(연속 학습일 보존)
 const parse = t => { try{ return JSON.parse(t); }catch(e){ return null; } };
 window.addEventListener("storage", e => {
   if(e.storageArea !== localStorage) return;
   if(e.key === null){ STATS = {}; MOCK = {runs:0, seen:{}}; DAYS = {}; }
-  else if(e.key === K.days){ const v = V.days(parse(e.newValue), hasArea); DAYS = Object.keys(v).length ? V.mergeDays(DAYS, v) : {}; }
+  else if(e.key === K.days) DAYS = e.newValue === null ? {} : V.mergeDays(DAYS, V.days(parse(e.newValue), hasArea));
   else if(e.key === K.stats){ const v = V.stats(parse(e.newValue), hasQ); STATS = Object.keys(v).length ? V.mergeStats(STATS, v) : {}; }
   else if(e.key === K.mock){ const v = V.mock(parse(e.newValue), hasQ); MOCK = v.runs || Object.keys(v.seen).length ? V.mergeMock(MOCK, v) : {runs:0, seen:{}}; }
   else return;
