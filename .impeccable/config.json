@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "q/s3_portfolio/c03.html"
+        ],
+        "createdAt": "2026-12-01T09:36:17.168Z",
+        "reason": "finish reviewer verified: .cnote.ans is a 1px full border recoloured to the state colour on a 6px box (style.css:311-312); no thick or one-sided border"
+      }
+    ]
+  }
+}
