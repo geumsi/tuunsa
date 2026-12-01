@@ -447,7 +447,7 @@ function renderQuiz(){
     verdict = `<div class="verdict ${correct ? "good" : "bad"}${passed ? " passed" : ""}" role="status">
         <span class="mark" aria-hidden="true">${correct ? "O" : passed ? "?" : "X"}</span><span class="vt">${correct ? "정답" : passed ? "패스" : "오답"}</span>
         <span class="ans">${esc(ansText)}</span></div>
-      ${correct ? `<label class="guess"><input type="checkbox" id="guess" ${S.guess && S.guess[S.i] ? "checked" : ""}> 찍어서 맞았어요, 오답노트에 넣기</label>` : ""}
+      ${correct ? `<label class="guess" id="guessLabel"><input type="checkbox" id="guess" ${S.guess && S.guess[S.i] ? "checked" : ""}> 찍어서 맞았어요, 오답노트에 넣기</label>` : ""}
       <div class="explain">${explainBody(q, it.order, picked, true, "참고 단원")}</div>`;
   }
   const last = S.i + 1 === S.items.length;
@@ -476,7 +476,12 @@ function renderQuiz(){
   $view.querySelectorAll("[data-ox]").forEach(b => b.onclick = () => answer(b.dataset.ox === "1"));
   $view.querySelectorAll("[data-c]").forEach(b => b.onclick = () => answer(+b.dataset.c));
   const pb = document.getElementById("pass"); if(pb) pb.onclick = () => answer(PASS);
-  const gb = document.getElementById("guess"); if(gb) gb.onchange = e => setGuess(e.target.checked);
+  // 찍어서 맞음 체크박스: 마우스·터치로 바꾼 뒤에는 포커스를 풀어 Enter·Space가 다시 '다음 문제'로 가게 한다.
+  // 키보드(Tab)로 온 경우는 포커스를 두어 Space로 켜고 끌 수 있게 한다(Enter는 아래 keydown에서 다음 문제)
+  const gb = document.getElementById("guess"), gl = document.getElementById("guessLabel");
+  let byPointer = false;
+  if(gl) gl.onpointerdown = () => { byPointer = true; };
+  if(gb) gb.onchange = e => { setGuess(e.target.checked); if(byPointer) gb.blur(); byPointer = false; };
   document.getElementById("next").onclick = next;
   document.getElementById("prev").onclick = () => { if(S.i){ delete S.passUndo; S.i--; save(K.sess, S); renderQuiz(); } };
   const ub = document.getElementById("unpass"); if(ub) ub.onclick = undoPass;
@@ -950,8 +955,9 @@ applyWork();
 /* ---------- keyboard ---------- */
 document.addEventListener("keydown", e => {
   if(COVER || e.metaKey || e.ctrlKey || e.altKey || !S || S.i >= S.items.length || !$view.querySelector(".qcard")) return;
-  if(e.target instanceof HTMLInputElement) return;
   const q = Q[S.items[S.i].qid], done = S.ans[S.i] !== undefined, k = e.key.toLowerCase();
+  // 입력 칸에 포커스가 있으면 단축키를 쓰지 않는다. 찍어서 맞음 체크박스의 Enter만 다음 문제(체크박스는 Enter로 바뀌지 않음)
+  if(e.target instanceof HTMLInputElement){ if(e.target.id === "guess" && done && k === "enter"){ e.preventDefault(); next(); } return; }
   // OX: 한글 자판에서 O는 ㅐ, X는 ㅌ. 조합 중인 키는 e.code로 판정
   const oKey = k === "o" || k === "ㅐ" || e.code === "KeyO", xKey = k === "x" || k === "ㅌ" || e.code === "KeyX";
   if(!done && q.type === "ox" && (oKey || xKey)){ e.preventDefault(); answer(oKey); }

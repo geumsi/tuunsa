@@ -200,3 +200,21 @@ test("state.js: mode ox 세션과 oxN 옵션 검증", () => {
   assert.strictEqual(V.opts({oxN:15}).oxN, undefined);
   assert.strictEqual(V.opts({oxN:"20"}).oxN, undefined);
 });
+test("찍어서 맞음을 마우스로 켠 뒤 Space는 다음 문제로만(체크를 풀지 않음), 키보드로 켠 경우는 포커스 유지", () => {
+  const app = bootOx({}, {hash:"#ox"});
+  app.els.oxAll.onclick();
+  const id = cur(app);
+  reply(app, true);
+  let blurred = 0;
+  app.els.guess.blur = () => { blurred++; };
+  app.els.guessLabel.onpointerdown();
+  app.els.guess.onchange({target:{checked:true}});
+  assert.strictEqual(blurred, 1, "마우스·터치로 바꾸면 포커스를 푼다");
+  app.key(" ");
+  assert.strictEqual(sess(app).i, 1, "Space로 다음 문제");
+  assert.strictEqual(app.stats()[id].lk, "g", "오답노트에 넣은 상태 유지");
+  reply(app, true);
+  app.els.guess.blur = () => { blurred++; };
+  app.els.guess.onchange({target:{checked:true}});
+  assert.strictEqual(blurred, 1, "키보드로 바꾸면 포커스를 그대로 둔다(Space로 다시 켜고 끌 수 있음)");
+});

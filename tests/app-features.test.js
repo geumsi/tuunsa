@@ -236,3 +236,16 @@ test("실제 용어집: 영역마다 뜻이 다른 약어(IR 정보비율, IRP �
   })));
   assert.deepStrictEqual(bad, []);
 });
+test("찍어서 맞음 체크박스에 포커스가 있어도 Enter는 다음 문제, 다른 입력 칸과 답하기 전에는 무시", () => {
+  const app = boot({"tuunsa-session": sess("s1_tax_001")});
+  startQuiz(app);
+  app.key("Enter", "", app.input("guess"));
+  assert.strictEqual(JSON.parse(app.store["tuunsa-session"]).i, 0, "답하기 전에는 넘어가지 않음");
+  app.key("1");
+  app.els.guess.onchange({target:{checked:true}});
+  app.key("Enter", "", app.input("optQ"));
+  assert.strictEqual(JSON.parse(app.store["tuunsa-session"]).i, 0, "다른 입력 칸의 Enter는 무시");
+  app.key("Enter", "", app.input("guess"));
+  assert.strictEqual(JSON.parse(app.store["tuunsa-session"]).i, 1, "체크박스의 Enter로 다음 문제");
+  assert.strictEqual(app.stats().s1_tax_001.lk, "g", "찍어서 맞음은 그대로");
+});

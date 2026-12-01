@@ -53,7 +53,9 @@ function boot(store, opt){
   return {
     els, store, ctx,
     view: () => els.view.innerHTML,
-    key: (k, code) => (docL.keydown || []).forEach(fn => fn({key: k, code: code || "", preventDefault(){}, target: {}})),
+    // target: 이벤트 대상(기본은 빈 객체). 입력 칸을 흉내 내려면 input(id)을 쓴다
+    key: (k, code, target) => (docL.keydown || []).forEach(fn => fn({key: k, code: code || "", preventDefault(){}, target: target || {}})),
+    input: id => Object.assign(new ctx.HTMLInputElement(), {id}),
     // window 이벤트(예: 다른 탭의 storage)를 보낸다. storage 이벤트면 storageArea를 이 탭의 localStorage로 채운다
     emit: (type, ev) => (winL[type] || []).forEach(fn => fn(Object.assign(type === "storage" ? {storageArea: ls} : {}, ev))),
     go: hash => { win.location.hash = hash; (winL.hashchange || []).forEach(fn => fn({})); },
