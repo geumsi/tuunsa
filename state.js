@@ -7,7 +7,7 @@ const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const MAX = 1e6;
-const MODES = ["area", "subject", "calc", "wrong", "mock"];
+const MODES = ["area", "subject", "calc", "wrong", "mock", "ox"];   // ox: OX 퀴즈 탭
 
 // 문제별 기록 {c, w, last, t} + 선택 필드 p(패스 횟수), g(찍어서 맞힘 횟수), lk(최근 결과 o·x·p·g)
 const LK = ["o", "x", "p", "g"];
@@ -30,6 +30,7 @@ function opts(v){
   const out = {shuffleQ:true, shuffleC:true};
   if(!isObj(v)) return out;
   ["shuffleQ", "shuffleC", "hideF"].forEach(k => { if(typeof v[k] === "boolean") out[k] = v[k]; });
+  if([0, 10, 20].indexOf(v.oxN) >= 0) out.oxN = v.oxN;   // OX 퀴즈 한 번에 풀 문항 수. 0은 전체
   return out;
 }
 // 모의고사 이력 {runs, seen: qid -> 출제 횟수}

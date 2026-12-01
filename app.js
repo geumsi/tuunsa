@@ -32,6 +32,10 @@ const AREAS = ORDER.filter(id => D[id] && Array.isArray(D[id].questions));
 const Q = Object.create(null);   // qid -> question (with area). 프로토타입이 없어 Q["constructor"] 같은 키가 걸리지 않는다
 AREAS.forEach(id => D[id].questions.forEach(q => { Q[q.id] = Object.assign({area:id}, q); }));
 const subjOf = n => SUBJECTS.find(s => s.n === n);
+// OX 문항(type "ox")은 OX 퀴즈 탭과 오답노트에서만 푼다. 4지선다 흐름(영역·과목·모의고사·계산)은 mcOf로 OX를 뺀다.
+const isOx = q => q.type === "ox";
+const mcOf = id => D[id].questions.filter(q => !isOx(q));
+const oxOf = id => D[id].questions.filter(isOx);
 const areaColor = id => subjOf(D[id].subject).color;
 
 /* ---------- storage ---------- */
@@ -91,8 +95,9 @@ const adQuizOff = () => { if(ADS && $adQuiz) ADS.clear($adQuiz); };
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function shuffle(a){ a = a.slice(); for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function toast(msg){ const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role","status"); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800); }
-function areaStats(id){
-  const qs = D[id].questions; let seen = 0, good = 0, bad = 0;
+// ox: true면 OX 문항만, 아니면 4지선다만 센다
+function areaStats(id, ox){
+  const qs = ox ? oxOf(id) : mcOf(id); let seen = 0, good = 0, bad = 0;
   qs.forEach(q => { const s = STATS[q.id]; if(s){ seen++; if(s.last) good++; else bad++; } });
   return {total:qs.length, seen, good, bad};
 }
@@ -109,18 +114,18 @@ function start(mode, title, qids, keepOrder){
   S = {mode, title, items: ids.map(makeItem), i:0, ans:{}, startedAt: Date.now()};
   save(K.sess, S); renderQuiz();
 }
-function startArea(id){ start("area", D[id].title, D[id].questions.map(q => q.id)); }
+function startArea(id){ start("area", D[id].title, mcOf(id).map(q => q.id)); }
 function startSubject(n){
-  const ids = AREAS.filter(a => D[a].subject === n).flatMap(a => D[a].questions.map(q => q.id));
+  const ids = AREAS.filter(a => D[a].subject === n).flatMap(a => mcOf(a).map(q => q.id));
   const s = subjOf(n); start("subject", `${s.name} 전체`, ids);
 }
-const calcIds = () => Object.keys(Q).filter(id => Q[id].calc);
+const calcIds = () => Object.keys(Q).filter(id => Q[id].calc && !isOx(Q[id]));
 const realCases = Object.keys(Q).filter(id => Q[id].case && Q[id].case.type === "real").length;
 function startCalc(){ start("calc", "계산 문제", calcIds()); }
 function startWrong(){ start("wrong", "오답노트", wrongIds()); }
 const MOCK_AREAS = () => AREAS.filter(a => D[a].subject > 0 && D[a].examCount > 0);
-const mockPool = () => MOCK_AREAS().reduce((n, a) => n + D[a].questions.length, 0);
-const mockSeenCount = () => MOCK_AREAS().reduce((n, a) => n + D[a].questions.filter(q => MOCK.seen[q.id]).length, 0);
+const mockPool = () => MOCK_AREAS().reduce((n, a) => n + mcOf(a).length, 0);
+const mockSeenCount = () => MOCK_AREAS().reduce((n, a) => n + mcOf(a).filter(q => MOCK.seen[q.id]).length, 0);
 function startMock(){
   // 실제 출제 비율대로 영역별 문항 추출.
   // 같은 문제가 반복되지 않도록 모의고사에 덜 나온 문제부터 뽑고, 같은 횟수면 최근에 틀린 문제를 먼저,
@@ -129,7 +134,7 @@ function startMock(){
   // 계산 문제는 영역별 최소 문항(CALC.mockQuota)을 먼저 채우고, 나머지는 전체에서 같은 기준으로 뽑는다.
   MOCK_AREAS().forEach(a => {
     const n = D[a].examCount;
-    const ranked = shuffle(D[a].questions)
+    const ranked = shuffle(mcOf(a))
       .map(q => ({q, seen: MOCK.seen[q.id] || 0, wrong: STATS[q.id] && STATS[q.id].last === 0 ? 0 : 1}))
       .sort((x, y) => x.seen - y.seen || x.wrong - y.wrong);
     const calc = ranked.filter(r => r.q.calc).slice(0, Math.min(n, CALC.mockQuota[a] || 0));
@@ -143,6 +148,18 @@ function startMock(){
   });
   start("mock", `실전 모의고사 ${MOCK.runs}회`, ids, true);
 }
+// OX 퀴즈: 한 번에 OPTS.oxN 문항(기본 20, 0은 전체). 안 푼 문제, 최근에 틀린 문제, 나머지 순으로 뽑고 뽑은 것은 다시 섞는다.
+const oxLen = () => OPTS.oxN === undefined ? 20 : OPTS.oxN;
+const oxAll = () => AREAS.flatMap(oxOf);
+function startOx(areaId){
+  const rank = q => !STATS[q.id] ? 0 : STATS[q.id].last === 0 ? 1 : 2, n = oxLen();
+  const ids = shuffle(areaId ? oxOf(areaId) : oxAll()).sort((a, b) => rank(a) - rank(b)).map(q => q.id);
+  start("ox", areaId ? `OX · ${D[areaId].title}` : "OX 전체 섞기", shuffle(n ? ids.slice(0, n) : ids), true);
+}
+// OX 연속 정답: end번 문항부터 거꾸로 이어서 맞힌 수. 최고 기록은 세션 전체에서
+const isRight = i => S.ans[i] !== undefined && S.ans[i] === Q[S.items[i].qid].answer;
+function streakAt(end){ let n = 0; for(let i = end; i >= 0 && isRight(i); i--) n++; return n; }
+function bestStreak(){ let b = 0, c = 0; S.items.forEach((_, i) => { c = isRight(i) ? c + 1 : 0; b = Math.max(b, c); }); return b; }
 
 /* ---------- home ---------- */
 function renderHome(){
@@ -150,7 +167,8 @@ function renderHome(){
   adQuizOff();
   setTab("quiz");
   setTitle("");
-  const total = Object.keys(Q).length;
+  const total = Object.keys(Q).length;   // 통계는 OX 포함
+  const nOx = oxAll().length, nMc = total - nOx;
   const seen = Object.keys(STATS).filter(id => Q[id]).length;
   const good = Object.keys(STATS).filter(id => Q[id] && STATS[id].last === 1).length;
   const wrong = wrongIds().length;
@@ -161,7 +179,7 @@ function renderHome(){
   const nForm = FORMULAS.reduce((n, g) => n + g.items.length, 0);
   // 기록이 없는 첫 방문자에게는 통계 대신 소개 카드를 보여 준다. 한 문제라도 풀면 통계 카드로 바뀐다.
   let h = fresh ? `<section class="card hero intro">
-    <h1>투자자산운용사 문제 ${total}개, 보기마다 해설</h1>
+    <h1>투자자산운용사 문제 ${nMc}개, 보기마다 해설</h1>
     <p class="muted small">가입 없이 바로 풉니다. 기록은 이 기기 브라우저에만 저장됩니다.</p>
     <ul class="facts">
       <li><b>4</b><span>보기 4개마다 맞고 틀린 이유 (용어, 이론, 실무)</span></li>
@@ -173,6 +191,7 @@ function renderHome(){
     <div class="chips">
       <button class="chip" id="calc">계산 문제 ${calcIds().length}개</button>
       <a class="chip" href="#formulas">공식 ${nForm}개</a>
+      ${nOx ? `<a class="chip" href="#ox">OX 퀴즈 ${nOx}문항</a>` : ""}
       <button class="chip" id="workInfo">업무모드</button>
     </div>
   </section>` : `<section class="card hero">
@@ -195,24 +214,25 @@ function renderHome(){
     </div>
   </section>
   <div class="links2">
+    <a class="card linkcard" href="#ox"><b>${T("OX 퀴즈", "빠른 점검")}</b><span>${T(nOx ? `O·X 문항 ${nOx}개, 영역별 빠른 드릴` : "O·X 빠른 드릴, 문항 준비 중", nOx ? `${nOx}건 빠른 점검` : "준비 중")}</span></a>
     <a class="card linkcard" href="#formulas"><b>${T("공식 암기", "용어집")}</b><span>${T(`외워야 할 공식 ${nForm}개를 영역별로, 가리고 외우기 가능`, `공식 ${nForm}개 정리`)}</span></a>
     <a class="card linkcard" href="#calculator"><b>${T("계산기 사용법", "참고자료")}</b><span>${T("일반·공학용 어떤 걸 쓸지, 키 누르는 법, 시험장 요령", "계산기 종류별 사용 정리")}</span></a>
   </div>`;
   SUBJECTS.slice().sort((a,b) => (a.n||9) - (b.n||9)).forEach(s => {
     const areas = AREAS.filter(a => D[a].subject === s.n);
     if(!areas.length) return;
-    const qn = areas.reduce((n,a) => n + D[a].questions.length, 0);
+    const qn = areas.reduce((n,a) => n + mcOf(a).length, 0);   // 4지선다만. OX는 영역 카드에 따로 적는다
     const label = s.name === "2026" ? s.full : T(s.name, `분류 ${s.n}`);
     h += `<section class="subject" style="--c:${s.color}">
       <div class="subject-head"><span class="dot"></span><h2>${esc(label)}</h2>
         <span class="sub">${T(`${s.exam ? `시험 ${s.exam}문항 · ` : ""}문제 ${qn}개`, `${qn}건`)}</span></div>
       ${s.n ? `<p class="muted small" style="margin:-4px 0 10px">${esc(s.full)}</p>` : `<p class="muted small" style="margin:-4px 0 10px">${T("세법 개정, 시험 일정·구성 등 2026년에 바뀐 내용", "세법 개정 등 정리 이후 바뀐 내용")}</p>`}
       <div class="areas">${areas.map(a => {
-        const st = areaStats(a), d = D[a];
+        const st = areaStats(a), d = D[a], no = oxOf(a).length, den = st.total || 1;
         return `<button class="card area" data-area="${esc(a)}" style="--c:${s.color}">
           <span class="t">${esc(d.title)}</span>
-          <span class="m">${T(`${d.examCount ? `시험 ${d.examCount}문항 · ` : ""}문제 ${st.total}개 · 푼 문제 ${st.seen}${st.seen ? ` · 정답 ${st.good}` : ""}`, `${st.total}건 · 확인 ${st.seen}${st.seen ? ` · 일치 ${st.good}` : ""}`)}</span>
-          <span class="meter" aria-hidden="true"><i class="g" style="width:${st.good/st.total*100}%"></i><i class="b" style="width:${st.bad/st.total*100}%"></i></span>
+          <span class="m">${T(`${d.examCount ? `시험 ${d.examCount}문항 · ` : ""}문제 ${st.total}개${no ? ` (OX ${no}개 별도)` : ""} · 푼 문제 ${st.seen}${st.seen ? ` · 정답 ${st.good}` : ""}`, `${st.total}건 · 확인 ${st.seen}${st.seen ? ` · 일치 ${st.good}` : ""}`)}</span>
+          <span class="meter" aria-hidden="true"><i class="g" style="width:${st.good/den*100}%"></i><i class="b" style="width:${st.bad/den*100}%"></i></span>
         </button>`;
       }).join("")}</div>
       ${areas.length > 1 ? `<button class="btn block subj-all" data-subj="${esc(s.n)}">${T(`${esc(s.name)} 전체 ${qn}문제 풀기`, `${esc(label)} 전체 ${qn}건`)}</button>` : ""}
@@ -247,7 +267,7 @@ function renderHome(){
 function renderQuiz(){
   if(!S) return renderHome();
   CUR = null;
-  setTab("quiz");
+  setTab(S.mode === "ox" ? "ox" : "quiz");
   if(S.i >= S.items.length) return renderResult();
   const it = S.items[S.i], q = Q[it.qid], d = D[q.area], color = areaColor(q.area);
   const picked = S.ans[S.i];             // ox: true/false, mc: original choice index, 패스: PASS(-1)
@@ -280,8 +300,10 @@ function renderQuiz(){
   }
   const last = S.i + 1 === S.items.length;
   const answered = Object.keys(S.ans).length;
+  // OX 퀴즈는 연속 정답 수를 위에 보여 준다(답한 문항까지)
+  const streak = S.mode === "ox" ? streakAt(done ? S.i : S.i - 1) : 0;
   $view.innerHTML = `
-    <div class="qtop"><span class="count">${S.i+1} / ${S.items.length}</span><span>${esc(S.title)}</span><span class="spacer"></span>
+    <div class="qtop"><span class="count">${S.i+1} / ${S.items.length}</span><span>${esc(S.title)}</span><span class="spacer"></span>${S.mode === "ox" ? `<span class="streak${streak ? " on" : ""}" aria-live="polite">연속 정답 ${streak}</span>` : ""}
       <button class="linkbtn" id="quit">${answered ? "그만하고 채점" : "나가기"}</button></div>
     <div class="bar" aria-hidden="true"><i style="width:${(S.i + (done?1:0))/S.items.length*100}%"></i></div>
     <article class="card qcard" style="--c:${color}">
@@ -296,7 +318,7 @@ function renderQuiz(){
       <button class="btn" id="prev" ${S.i ? "" : "disabled"} aria-label="이전 문제">이전</button>
       <button class="btn primary" id="next" ${done ? "" : "disabled"}>${last ? "결과 보기" : "다음 문제"}</button>
     </div>
-    <p class="kbd">키보드: 1~4로 답하고 0 또는 P는 패스, Enter로 다음</p>`;
+    <p class="kbd">${q.type === "ox" ? "키보드: O·X로 답하고 0 또는 P는 패스, Enter·Space로 다음" : "키보드: 1~4로 답하고 0 또는 P는 패스, Enter로 다음"}</p>`;
   $view.querySelectorAll("[data-ox]").forEach(b => b.onclick = () => answer(b.dataset.ox === "1"));
   $view.querySelectorAll("[data-c]").forEach(b => b.onclick = () => answer(+b.dataset.c));
   const pb = document.getElementById("pass"); if(pb) pb.onclick = () => answer(PASS);
@@ -305,7 +327,7 @@ function renderQuiz(){
   document.getElementById("prev").onclick = () => { if(S.i){ delete S.passUndo; S.i--; save(K.sess, S); renderQuiz(); } };
   const ub = document.getElementById("unpass"); if(ub) ub.onclick = undoPass;
   document.getElementById("quit").onclick = () => {
-    if(!answered){ S = null; localStorage.removeItem(K.sess); renderHome(); return; }
+    if(!answered){ const ox = S.mode === "ox"; S = null; localStorage.removeItem(K.sess); if(ox) toOx(); else renderHome(); return; }
     S.total = S.total || S.items.length;   // 원래 문항 수. 모의고사 중간 채점 판정에 쓴다
     S.items = S.items.slice(0, Math.max(...Object.keys(S.ans).map(Number)) + 1);
     S.i = S.items.length; save(K.sess, S); renderResult();
@@ -401,6 +423,9 @@ function renderResult(){
   const ansLabel = (r, v) => v === PASS ? "패스" : r.q.type === "ox" ? (v ? "O" : "X") : `${r.it.order.indexOf(v)+1}번 ${r.q.choices[v]}`;
   const nPass = rows.filter(r => r.a === PASS).length;
   const nGuess = rows.filter((r, i) => S.guess && S.guess[S.items.indexOf(r.it)]).length;
+  const ox = S.mode === "ox";
+  // OX 퀴즈: 정답·오답·패스를 따로 세고 최고 연속 정답을 보여 준다(패스는 오답과 따로)
+  if(ox) table = `<p class="oxsum"><span class="good">정답 ${good}</span> · <span class="bad">오답 ${wrongRows.length - nPass}</span> · <span>패스 ${nPass}</span> · <span>최고 연속 정답 ${bestStreak()}</span></p>`;
   $view.innerHTML = `<section class="card result">
       <h2>${esc(S.title)} 결과</h2>
       <div class="score"><b>${good}</b><span class="muted">/ ${rows.length}문제 맞힘 · ${pct}%</span></div>
@@ -408,7 +433,7 @@ function renderResult(){
       ${table}
       <div class="row">
         ${wrongRows.length ? `<button class="btn primary" id="retry">틀린 ${wrongRows.length}문제 다시 풀기</button>` : ""}
-        <button class="btn" id="home">처음으로</button>
+        <button class="btn" id="home">${ox ? "OX 퀴즈로" : "처음으로"}</button>
       </div>
     </section>
     ${wrongRows.length ? `<h2 style="margin:22px 0 10px">틀린 문제 해설</h2><div class="wlist">${wrongRows.map(r => `
@@ -418,8 +443,8 @@ function renderResult(){
       </details>`).join("")}</div>` : `<p class="empty card" style="margin-top:14px">모두 맞혔습니다.</p>`}
     ${adHtml("result")}`;
   const ids = wrongRows.map(r => r.q.id);
-  const rt = document.getElementById("retry"); if(rt) rt.onclick = () => start("wrong", "틀린 문제 다시 풀기", ids);
-  document.getElementById("home").onclick = () => { S = null; localStorage.removeItem(K.sess); renderHome(); };
+  const rt = document.getElementById("retry"); if(rt) rt.onclick = () => ox ? start("ox", "틀린 OX 다시 풀기", ids) : start("wrong", "틀린 문제 다시 풀기", ids);
+  document.getElementById("home").onclick = () => { S = null; localStorage.removeItem(K.sess); if(ox) toOx(); else renderHome(); };
   adFill();
   window.scrollTo(0,0);
 }
@@ -461,7 +486,7 @@ function renderReview(){
       if(!gr.list.length) return;
       h += `<section class="card rv"><div class="rv-head"><h2>${esc(gr.label)} <span class="muted small">${gr.list.length}${T("문제", "건")}</span></h2>
         <button class="btn small-btn" data-group="${gi}">${T("이 묶음 풀기", "이 묶음 보기")}</button></div>
-        <ul class="rvlist">${gr.list.map(r => `<li><span class="tag" style="--c:${areaColor(r.q.area)}">${esc(D[r.q.area].title)}</span>
+        <ul class="rvlist">${gr.list.map(r => `<li><span class="tag" style="--c:${areaColor(r.q.area)}">${esc(D[r.q.area].title)}</span>${isOx(r.q) ? `<span class="tag oxtag">OX</span>` : ""}
           <span class="rq">${esc(r.q.q.length > 60 ? r.q.q.slice(0, 59) + "…" : r.q.q)}</span>
           <span class="muted small">${T("틀림", "불일치")} ${esc(r.s.w)} · ${T("맞음", "일치")} ${esc(r.s.c)} · ${T("패스", "보류")} ${esc(r.s.p || 0)} · ${T("최근", "최근")} ${esc(lastOf(r.s))}</span></li>`).join("")}</ul></section>`;
     });
@@ -480,8 +505,10 @@ function setTab(name){
   document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === name));
 }
 // #q=문제id: 정적 문제 페이지의 '사이트에서 풀어보기' 링크. 그 문제부터 같은 영역을 이어서 푼다.
+// OX 문제면 같은 영역의 OX 퀴즈로, 4지선다면 같은 영역의 4지선다로 잇는다.
 function startFrom(id){
-  const a = Q[id].area, rest = D[a].questions.map(q => q.id).filter(x => x !== id);
+  const a = Q[id].area, ox = isOx(Q[id]), rest = (ox ? oxOf(a) : mcOf(a)).map(q => q.id).filter(x => x !== id);
+  if(ox){ const n = oxLen(), ids = [id].concat(shuffle(rest)); return start("ox", `OX · ${D[a].title}`, n ? ids.slice(0, n) : ids, true); }
   start("area", D[a].title, [id].concat(OPTS.shuffleQ ? shuffle(rest) : rest), true);
 }
 function route(initial){
@@ -490,12 +517,63 @@ function route(initial){
   if(m){ history.replaceState(null, "", location.pathname + location.search); if(Q[m[1]]) return startFrom(m[1]); }
   if(h === "#formulas") return renderFormulas();
   if(h === "#review") return renderReview();
+  if(h === "#ox") return renderOx();
   if(h === "#calculator") return renderCalcGuide();
   if(!initial && S && S.i < S.items.length) return renderQuiz();
   renderHome();
 }
 // 공식·계산기 탭에서 문제를 시작할 때는 주소의 #을 지워 '문제 풀기' 탭으로 돌아온다.
 function startFromTab(fn){ history.replaceState(null, "", location.pathname + location.search); fn(); }
+// OX 세션을 끝내면 OX 탭으로 돌아간다(주소도 #ox로)
+function toOx(){ history.replaceState(null, "", location.pathname + location.search + "#ox"); renderOx(); }
+
+/* ---------- OX 퀴즈 ---------- */
+// 영역을 골라 빠르게 O/X로 푼다. 기록(STATS)과 오답노트는 4지선다와 같이 쓴다. 이 화면에는 광고가 없다(풀이 화면 규칙은 renderQuiz).
+function renderOx(){
+  CUR = renderOx;
+  adQuizOff();
+  setTab("ox");
+  setTitle(["OX 퀴즈", "빠른 점검"]);
+  const T = (normal, work) => WORK ? work : normal;
+  const all = oxAll(), n = oxLen();
+  const resume = S && S.mode === "ox" && S.i < S.items.length;
+  const len = (v, a, b) => `<label class="seg"><input type="radio" name="oxN" id="oxN${v}" ${n === v ? "checked" : ""}><span>${T(a, b)}</span></label>`;
+  let h = `<section class="card hero">
+    <h1 class="review-h">${T("OX 퀴즈", "빠른 점검")}</h1>
+    <p class="muted small">${T("문장을 읽고 맞으면 O, 틀리면 X를 누릅니다. 답하면 바로 해설이 나오고, 틀린 문제는 오답노트에 함께 모입니다. 실전 모의고사에는 OX가 나오지 않습니다.", "항목을 읽고 O 또는 X로 표시합니다. 표시하면 바로 메모가 열립니다.")}</p>
+    <div class="segs" role="radiogroup" aria-label="${T("한 번에 풀 문항 수", "한 번에 볼 항목 수")}">${len(10, "10문항", "10건")}${len(20, "20문항", "20건")}${len(0, "전체", "전체")}</div>
+    ${resume ? `<button class="btn primary block" id="oxResume">${T(`이어서 풀기 · ${esc(S.title)}`, "이어서 보기")} ${S.i + 1}/${S.items.length}</button>` : ""}
+    <button class="btn ${resume ? "" : "primary"} block" id="oxAll" ${all.length ? "" : "disabled"}>${T(`전체 섞어 풀기 <span class="small" style="font-weight:500">· OX ${all.length}문항</span>`, `전체 섞어 보기 · ${all.length}건`)}</button>
+    ${all.length ? "" : `<p class="muted small">${T("OX 문항을 준비하고 있습니다.", "준비 중입니다.")}</p>`}
+    <p class="kbd">${T("키보드: O(ㅐ)·X(ㅌ)로 답하고 0 또는 P는 패스, Enter·Space로 다음", "키보드: O·X로 표시, Enter·Space로 다음")}</p>
+  </section>`;
+  SUBJECTS.slice().sort((a,b) => (a.n||9) - (b.n||9)).forEach(s => {
+    const areas = AREAS.filter(a => D[a].subject === s.n);
+    if(!areas.length) return;
+    const label = s.name === "2026" ? s.full : T(s.name, `분류 ${s.n}`);
+    h += `<section class="subject" style="--c:${s.color}">
+      <div class="subject-head"><span class="dot"></span><h2>${esc(label)}</h2><span class="sub">${T(`OX ${areas.reduce((k, a) => k + oxOf(a).length, 0)}문항`, `${areas.reduce((k, a) => k + oxOf(a).length, 0)}건`)}</span></div>
+      <div class="areas">${areas.map(a => {
+        const st = areaStats(a, true), pct = st.seen ? `${Math.round(st.good / st.seen * 100)}%` : "-", den = st.total || 1;
+        return `<button class="card area${st.total ? "" : " off"}" data-oxarea="${esc(a)}" style="--c:${s.color}" ${st.total ? "" : "disabled"}>
+          <span class="t">${esc(D[a].title)}</span>
+          <span class="m">${st.total ? T(`OX ${st.total}개 · 푼 문제 ${st.seen} · 정답률 ${pct}`, `${st.total}건 · 확인 ${st.seen} · 일치율 ${pct}`) : T("OX 문항 준비 중", "준비 중")}</span>
+          <span class="meter" aria-hidden="true"><i class="g" style="width:${st.good/den*100}%"></i><i class="b" style="width:${st.bad/den*100}%"></i></span>
+        </button>`;
+      }).join("")}</div>
+    </section>`;
+  });
+  $view.innerHTML = h;
+  const on = (id, fn) => { const el = document.getElementById(id); if(el) el.onclick = fn; };
+  on("oxAll", () => { if(all.length) startFromTab(() => startOx(null)); });
+  on("oxResume", () => startFromTab(() => {
+    const k = S.items.findIndex((_, i) => S.ans[i] === undefined);
+    S.i = k < 0 ? S.items.length : k; save(K.sess, S); renderQuiz();
+  }));
+  [10, 20, 0].forEach(v => { const el = document.getElementById("oxN" + v); if(el) el.onchange = () => { OPTS.oxN = v; save(K.opts, OPTS); }; });
+  $view.querySelectorAll("[data-oxarea]").forEach(b => b.onclick = () => { if(oxOf(b.dataset.oxarea).length) startFromTab(() => startOx(b.dataset.oxarea)); });
+  window.scrollTo(0,0);
+}
 
 /* ---------- 공식 암기 ---------- */
 function renderFormulas(){
@@ -653,7 +731,7 @@ const ICONS = {
   quiz: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232557d6'/%3E%3Cpath d='M16 40l10-12 8 7 14-17' stroke='white' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
   doc: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='4' width='44' height='56' rx='6' fill='%236b7280'/%3E%3Cpath d='M20 20h24M20 30h24M20 40h16' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E"
 };
-const TABNAMES = {quiz:["문제 풀기","브리핑"], formulas:["공식 암기","용어집"], calculator:["계산기 사용법","참고자료"]};
+const TABNAMES = {quiz:["문제 풀기","브리핑"], ox:["OX 퀴즈","빠른 점검"], formulas:["공식 암기","용어집"], calculator:["계산기 사용법","참고자료"]};
 function applyWork(){
   const root = document.documentElement;
   if(WORK) root.setAttribute("data-work", ""); else root.removeAttribute("data-work");
@@ -705,10 +783,12 @@ document.addEventListener("keydown", e => {
   if(COVER || e.metaKey || e.ctrlKey || e.altKey || !S || S.i >= S.items.length || !$view.querySelector(".qcard")) return;
   if(e.target instanceof HTMLInputElement) return;
   const q = Q[S.items[S.i].qid], done = S.ans[S.i] !== undefined, k = e.key.toLowerCase();
-  if(!done && q.type === "ox" && (k === "o" || k === "x")){ e.preventDefault(); answer(k === "o"); }
+  // OX: 한글 자판에서 O는 ㅐ, X는 ㅌ. 조합 중인 키는 e.code로 판정
+  const oKey = k === "o" || k === "ㅐ" || e.code === "KeyO", xKey = k === "x" || k === "ㅌ" || e.code === "KeyX";
+  if(!done && q.type === "ox" && (oKey || xKey)){ e.preventDefault(); answer(oKey); }
   else if(!done && q.type === "mc" && /^[1-4]$/.test(k)){ e.preventDefault(); answer(S.items[S.i].order[+k - 1]); }
   else if(!done && (k === "0" || k === "p" || k === "ㅔ" || e.code === "KeyP")){ e.preventDefault(); answer(PASS); }   // 한글 자판의 P는 ㅔ
-  else if(done && (k === "enter" || k === "arrowright")){ e.preventDefault(); next(); }
+  else if(done && (k === "enter" || k === "arrowright" || (k === " " && q.type === "ox"))){ e.preventDefault(); next(); }
   else if(k === "arrowleft" && S.i){ delete S.passUndo; S.i--; save(K.sess, S); renderQuiz(); }
 });
 
