@@ -172,3 +172,44 @@ test("정적 문제 페이지: h1 다음 h2, 제목 단계 건너뜀 없음", ()
   assert.ok(L.includes(3), "계산기 꿀팁 소제목은 h3");
   assert.ok(!files["s3_bond/c01.html"].includes("<h4"));
 });
+
+// OX 문제 정적 페이지: 본문·정답·해설·메타·사이트맵, 제목의 [OX] 표시
+const oxq = {id:"s1_tax_ox001", type:"ox", q:"주권 대물변제에는 증권거래세가 붙는다.", answer:true, explain:"유상양도라 과세된다. 대가가 있기 때문이다.", memo:["대물변제 → 과세"], practice:"장외 양도는 직접 신고한다."};
+const oxf = {id:"s1_tax_ox002", type:"ox", q:"채권 양도에는 증권거래세가 붙는다.", answer:false, explain:"채권은 과세대상이 아니다."};
+test("OX 페이지: 본문, O·X 안내, 정답 O/X, 해설·암기·실무, 이어서 풀기 링크", () => {
+  const files = build(area([mc, oxq, oxf]), cfg, opt(), {});
+  const f = files["s1_tax/ox001.html"], g = files["s1_tax/ox002.html"];
+  assert.ok(f.includes("<h1>주권 대물변제에는 증권거래세가 붙는다.</h1>"));
+  assert.ok(f.includes("O·X 문제: 맞으면 O, 틀리면 X") && !f.includes('<ol class="ch">'), "보기 목록 없음");
+  assert.ok(f.includes("<b>정답 O (맞다)</b>") && g.includes("<b>정답 X (틀리다)</b>"));
+  const d = f.slice(f.indexOf("<details>"), f.indexOf("</details>"));
+  assert.ok(d.includes("<h2>해설</h2>") && d.includes('class="memo"') && d.includes("실무에서는") && !d.includes("보기별 해설"));
+  assert.ok(f.includes('<span class="tag">OX</span>'));
+  assert.ok(f.includes('href="../../#q=s1_tax_ox001">이 영역 OX 이어서 풀기'));
+});
+test("OX 페이지 메타: 제목에 [OX], description, JSON-LD True/False와 정답, --hide-answer면 정답 없음", () => {
+  const f = build(area([mc, oxq]), cfg, opt(), {})["s1_tax/ox001.html"];
+  assert.ok(f.includes("<title>[OX] 주권 대물변제에는 증권거래세가 붙는다. · 세제 | "));
+  assert.ok(f.includes('<meta property="og:title" content="[OX] 주권'));
+  assert.ok(f.includes('<meta name="description" content="유상양도라 과세된다.'));
+  assert.ok(f.includes('"eduQuestionType":"True/False"') && f.includes('"acceptedAnswer":{"@type":"Answer","text":"O (맞다)"}'));
+  assert.ok(f.includes('<link rel="canonical" href="https://example.com/q/s1_tax/ox001.html">'));
+  const h = build(area([oxq]), cfg, opt({hideAnswer:true}), {})["s1_tax/ox001.html"];
+  assert.ok(!h.includes("정답 O") && !h.includes("acceptedAnswer") && h.includes("<title>[OX] "));
+  const m = build(area([mc]), cfg, opt(), {})["s1_tax/001.html"];
+  assert.ok(!m.includes("[OX]"), "4지선다 제목에는 없음");
+});
+test("OX 포함 q/ 생성: 실제 데이터 + 가짜 OX 26문항, 페이지·사이트맵·영역 목록", () => {
+  const vm = require("vm"), fs = require("fs"), path = require("path");
+  const areas = loadData(), byId = {};
+  areas.forEach(a => { byId[a.id] = a; });
+  const sb = {window:{QUIZ_DATA:byId}}; vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "fixtures", "ox-data.js"), "utf8"), sb);
+  const files = build(areas, loadConfig(), opt(), {});
+  const nq = areas.reduce((n, a) => n + a.questions.length, 0);
+  assert.strictEqual(Object.keys(files).filter(f => /\/ox\d{3}\.html$/.test(f)).length, 26);
+  assert.strictEqual(files["sitemap.xml"].split("<url>").length - 1, 1 + areas.length + nq);
+  assert.ok(files["sitemap.xml"].includes(`<loc>${loadConfig().SITE_URL}q/s1_tax/ox025.html</loc>`));
+  assert.ok(files["s1_tax/index.html"].includes("OX 25개 포함") && files["s1_tax/index.html"].includes('<a href="ox001.html">[OX] 테스트 OX 문장 001'));
+  assert.ok(files["s3_bond/ox001.html"].includes("<b>정답 X (틀리다)</b>"));
+});

@@ -123,9 +123,10 @@ function questionPage(ctx, area, q, i){
   const {cfg, opt} = ctx, site = cfg.SITE_URL, qs = area.questions, up = upOf(opt, 1);
   const url = `${site}${opt.base}${area.id}/${slug(area, q)}.html`;
   const prev = qs[i - 1], next = qs[i + 1];
-  const real = q.case && q.case.type === "real", safe = metaSafeQ(q);
-  const title = safe ? `${cut(q.q, 40)} · ${area.title} | ${SITE.fullName(cfg)}` : `${area.title} 연습문제 ${i + 1}번 | ${SITE.fullName(cfg)}`;
-  const desc = !safe ? `투자자산운용사 ${area.title} 연습문제 ${i + 1}번. 보기와 정답·해설.`
+  const real = q.case && q.case.type === "real", safe = metaSafeQ(q), ox = q.type === "ox";
+  // OX 문제는 제목 앞에 [OX]를 붙인다(검색 결과에서 4지선다와 구분)
+  const title = safe ? `${ox ? "[OX] " : ""}${cut(q.q, 40)} · ${area.title} | ${SITE.fullName(cfg)}` : `${area.title} ${ox ? "OX " : ""}연습문제 ${i + 1}번 | ${SITE.fullName(cfg)}`;
+  const desc = !safe ? `투자자산운용사 ${area.title} ${ox ? "OX " : ""}연습문제 ${i + 1}번. ${ox ? "O·X" : "보기"}와 정답·해설.`
     : cut(opt.hideAnswer || real ? `투자자산운용사 ${area.title} 연습문제. ${q.q}` : firstSentence(q.explain) || q.q, 120);
   const choices = q.type === "mc" ? `<ol class="ch">${q.choices.map(c => `<li><span>${esc(c)}</span></li>`).join("")}</ol>` : `<p class="muted small">O·X 문제: 맞으면 O, 틀리면 X</p>`;
   const answer = opt.hideAnswer ? "" : `<details><summary>정답과 해설 보기</summary>${explainHtml(cfg, q, url, ctx.extras, area.id)}</details>`;
@@ -142,11 +143,11 @@ function questionPage(ctx, area, q, i){
   const body = `  <nav class="crumb" aria-label="위치"><a href="../">${esc(subjLabel(area.subject))}</a> › <a href="./">${esc(area.title)}</a></nav>
   <main class="card sp qcard">
     <p class="notice">투자자산운용사 대비 연습문제입니다. 운영자가 직접 만든 문제이며 실제 기출문제가 아닙니다.</p>
-    <span class="tag">${esc(area.title)} · ${i + 1}/${qs.length}</span>${q.calc ? ` <span class="tag">계산</span>` : ""}
+    <span class="tag">${esc(area.title)} · ${i + 1}/${qs.length}</span>${ox ? ` <span class="tag">OX</span>` : ""}${q.calc ? ` <span class="tag">계산</span>` : ""}
     <h1>${esc(q.q)}</h1>
     ${choices}
     ${answer}
-    <p style="margin-top:16px"><a class="btn primary block" href="${up}#q=${encodeURIComponent(q.id)}">이 영역 이어서 풀기</a></p>
+    <p style="margin-top:16px"><a class="btn primary block" href="${up}#q=${encodeURIComponent(q.id)}">${ox ? "이 영역 OX 이어서 풀기" : "이 영역 이어서 풀기"}</a></p>
   </main>
   <div class="pgad" id="adPage"></div>
   <section class="more"><h2>같은 영역 다른 문제</h2><ul class="qlist">${more.map(m => `<li><a href="${slug(area, m)}.html">${esc(cut(m.q, 70))}</a></li>`).join("")}</ul></section>
@@ -158,12 +159,12 @@ function questionPage(ctx, area, q, i){
 function areaPage(ctx, area){
   const {cfg, opt} = ctx, up = upOf(opt, 1);
   const url = `${cfg.SITE_URL}${opt.base}${area.id}/`;
-  const subj = SUBJECTS.find(s => s.n === area.subject);
+  const subj = SUBJECTS.find(s => s.n === area.subject), nOx = area.questions.filter(q => q.type === "ox").length;
   const body = `  <nav class="crumb" aria-label="위치"><a href="${up}">${esc(SITE.name(cfg))}</a> › <a href="../">${esc(subjLabel(area.subject))}</a></nav>
   <main class="card sp">
-    <h1>${esc(area.title)} 문제 ${area.questions.length}개</h1>
+    <h1>${esc(area.title)} 문제 ${area.questions.length}개${nOx ? ` <span class="muted small">OX ${nOx}개 포함</span>` : ""}</h1>
     <p class="muted small">${subj ? esc(`${subj.name} ${subj.full}`) : ""}${area.examCount ? ` · 실제 시험 ${area.examCount}문항` : ""}</p>
-    <ol class="qlist">${area.questions.map(q => `<li><a href="${slug(area, q)}.html">${esc(cut(q.q, 80))}</a></li>`).join("")}</ol>
+    <ol class="qlist">${area.questions.map(q => `<li><a href="${slug(area, q)}.html">${q.type === "ox" ? "[OX] " : ""}${esc(cut(q.q, 80))}</a></li>`).join("")}</ol>
   </main>`;
   return {url, html: layout(cfg, {title:`${area.title} 문제 모음 | ${SITE.fullName(cfg)}`, desc:cut(`투자자산운용사 ${area.title} 연습문제 ${area.questions.length}개와 정답·해설.`, 120), canonical:url, up, body})};
 }
