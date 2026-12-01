@@ -24,6 +24,12 @@ function fixHtml(c, about, label){
 // 모든 화면 하단 고지(법률팀 2라운드 문구). up: 사이트 루트까지의 상대 경로("" 또는 "../../")
 const footerHtml = (c, up) => `<p>${esc(owner(c))}${josa(owner(c), "은", "는")} 개인이 운영하는 비공식 학습 사이트이며 각 자격시험 시행기관과 관련이 없습니다. 시험 공부용 자료이며 투자 권유가 아닙니다.</p>
     <p class="footlinks"><a href="${up}terms.html">이용약관</a> · <a href="${up}privacy.html">개인정보처리방침</a> · ${contact(c) ? `<a href="mailto:${esc(contact(c))}">문의</a>` : `<span>문의(준비 중)</span>`}</p>`;
+// 상단 바 워드마크: 통합 브랜드가 있으면 "금시초문" + 사이트 이름, 없으면 사이트 이름 + 시험 이름
+const brandHtml = c => brand(c) ? `<b>${esc(brand(c))}</b><small>${esc(name(c))}</small>` : `<b>${esc(name(c))}</b><small>투자자산운용사 2026</small>`;
+// 정적 페이지(q/, 약관, 404) 상단 바: 워드마크와 앱 탭으로 가는 링크. up: 사이트 루트까지의 경로
+const TABS = [["", "문제 풀기"], ["#ox", "OX 퀴즈"], ["#formulas", "공식 암기"], ["#calculator", "계산기 사용법"]];
+const headerHtml = (c, up) => `<header class="top"><div class="top-in"><a class="brand" href="${up || "./"}"><span class="brand-text">${brandHtml(c)}</span></a>
+    <nav class="tabs" aria-label="사이트 메뉴">${TABS.map(t => `<a href="${up || "./"}${t[0]}">${t[1]}</a>`).join("")}</nav></div></header>`;
 // 실제 사례 박스 하단 문구. 사례에 checked(YYYY-MM-DD)가 있으면 그 날짜, 없으면 config CASES_CHECKED
 // about: 정정 요청 메일 본문에 미리 채울 대상(페이지 주소·문제 id·사례 제목)
 const caseNote = (c, cs, about) => {
@@ -35,7 +41,7 @@ function framed(){ try{ return root.top !== undefined && root.top !== root.self;
 // 감싸였을 때 본문 대신 보여 줄 안내. 원 사이트로 가는 링크만 둔다.
 function frameNotice(c){
   const url = c && /^https:\/\/[^\s"'<>]+$/.test(c.SITE_URL || "") ? c.SITE_URL : "";
-  root.document.body.innerHTML = `<div class="app framed-notice"><main class="card legal" style="margin-top:24px"><h1>${esc(name(c))}</h1>
+  root.document.body.innerHTML = `<div class="app framed-notice"><main class="card legal page"><h1>${esc(name(c))}</h1>
     <p>이 페이지는 다른 사이트 안에서는 열리지 않습니다.</p>
     ${url ? `<p><a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">${esc(name(c))} 새 창에서 열기</a></p>` : ""}</main></div>`;
 }
@@ -44,7 +50,7 @@ const CSP_META = `<meta http-equiv="Content-Security-Policy" content="object-src
 // 정적 페이지 head용: 감싸였으면 그리기 전에 본문을 감추고(광고는 ads.js가 아예 그리지 않음), 다 읽히면 안내로 바꾼다.
 const FRAME_HEAD = `<script>(function(){var f;try{f=window.top!==window.self}catch(e){f=true}if(!f)return;document.documentElement.setAttribute("data-framed","");document.addEventListener("DOMContentLoaded",function(){if(window.TuunsaSite)window.TuunsaSite.frameNotice(window.SITE_CONFIG||{});else document.body.textContent="이 페이지는 다른 사이트 안에서는 열리지 않습니다."})})();</script>
 <style>[data-framed] body>*:not(.framed-notice){visibility:hidden}</style>`;
-const api = {framed, frameNotice, CSP_META, FRAME_HEAD, esc, name, brand, brandSub, fullName, owner, contact, contactHtml, footerHtml, caseNote, fixHtml, josa};
+const api = {framed, frameNotice, CSP_META, FRAME_HEAD, esc, name, brand, brandSub, fullName, owner, contact, contactHtml, footerHtml, caseNote, fixHtml, josa, brandHtml, headerHtml};
 root.TuunsaSite = api;
 if(typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -29,3 +29,34 @@ test("일반 모드 첫 화면은 그대로(소개 카드와 시험 안내)", ()
   assert.ok(h.includes('class="card hero intro"'));
   assert.ok(text(h).includes("실전 모의고사 100문항 시작"));
 });
+
+test("지표 띠와 상태 배지: 답하면 오늘 기록이 쌓이고 영역 배지가 바뀐다", () => {
+  const {boot: b} = require("./harness.js");
+  const sess = JSON.stringify({mode:"area", title:"세제 및 절세전략", i:0, ans:{}, startedAt:1, items:[{qid:"s1_tax_001", order:[0,1,2,3]}, {qid:"s1_tax_002", order:[0,1,2,3]}]});
+  const app = b({"tuunsa-session": sess});
+  let v = app.view();
+  assert.ok(v.includes('class="kpi"') && text(v).includes("연속 학습일") && text(v).includes("아직 기록 없음"));
+  assert.ok(/data-area="s1_tax"(?:(?!<\/button>)[^])*class="badge b-next">이어서/.test(v), "풀던 영역은 이어서");
+  assert.ok(/data-area="s1_product"(?:(?!<\/button>)[^])*class="badge b-no">미시작/.test(v), "안 푼 영역은 미시작");
+  app.els.resume.onclick(); app.key("2");   // s1_tax_001 오답
+  v = app.view();
+  assert.ok(/class="badges"><span class="tag">세제 및 절세전략<\/span>[^]*?class="badge b-on changed">진행/.test(v), "문제 화면 배지 행, 미시작에서 진행으로");
+  const days = JSON.parse(app.store["tuunsa-days"]), k = Object.keys(days)[0];
+  assert.deepStrictEqual([days[k].n, days[k].c, days[k].u, days[k].a.s1_tax], [1, 0, 1, [1, 0]]);
+  app.key("Enter"); app.key("p");   // 패스도 한 문항으로 센다
+  assert.strictEqual(JSON.parse(app.store["tuunsa-days"])[k].n, 2);
+  app.els.unpass.onclick();   // 패스 취소는 뺀다
+  assert.strictEqual(JSON.parse(app.store["tuunsa-days"])[k].n, 1);
+  app.els.homeBtn.onclick();
+  v = app.view();
+  assert.ok(text(v).includes("오늘 1문항 풀이") && /연속 학습일[^]*?<b>1<\/b>/.test(v));
+});
+test("풀던 세션이 없으면 가장 최근에 푼 영역을 이어서 푼다(안 푼 문제부터)", () => {
+  const {boot: b} = require("./harness.js");
+  const app = b({"tuunsa-stats": JSON.stringify({s3_bond_001:{c:1, w:0, last:1, t:Date.now()}}), "tuunsa-opts": JSON.stringify({shuffleQ:false})});
+  assert.ok(app.view().includes('id="cont"') && /data-area="s3_bond"(?:(?!<\/button>)[^])*b-next/.test(app.view()));
+  app.els.cont.onclick();
+  const s = JSON.parse(app.store["tuunsa-session"]);
+  assert.strictEqual(s.mode, "area");
+  assert.ok(s.items[0].qid !== "s3_bond_001" && s.items[s.items.length - 1].qid === "s3_bond_001", "푼 문제는 뒤로");
+});

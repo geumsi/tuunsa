@@ -39,7 +39,7 @@ const oxOf = id => D[id].questions.filter(isOx);
 const areaColor = id => subjOf(D[id].subject).color;
 
 /* ---------- storage ---------- */
-const K = {stats:"tuunsa-stats", sess:"tuunsa-session", opts:"tuunsa-opts", theme:"tuunsa-theme", mock:"tuunsa-mock", work:"tuunsa-work"};
+const K = {stats:"tuunsa-stats", sess:"tuunsa-session", opts:"tuunsa-opts", theme:"tuunsa-theme", mock:"tuunsa-mock", work:"tuunsa-work", days:"tuunsa-days"};
 function load(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; }catch(e){ return d; } }
 function save(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 // 저장값은 state.js로 타입·범위·알려진 id를 검사하고, 어긋나면 버린다(같은 출처의 다른 페이지가 바꿔 넣을 수 있음).
@@ -49,10 +49,15 @@ let STATS = V.stats(load(K.stats, {}), hasQ);
 let OPTS = V.opts(load(K.opts, {}));
 let MOCK = V.mock(load(K.mock, {}), hasQ);   // 모의고사 출제 이력: qid -> 출제 횟수
 let S = V.session(load(K.sess, null), hasQ, isMc);
-let CUR = null;   // 업무모드·다른 탭 기록이 바뀔 때 다시 그릴 화면(첫 화면, 오답 분석). 그 밖의 화면은 null
+const hasArea = id => typeof id === "string" && AREAS.indexOf(id) >= 0;
+let DAYS = V.days(load(K.days, {}), hasArea);   // 날짜별 풀이 수(지표 띠의 연속 학습일·7일 추세)
+let BUMP = null;   // 답하기 직전 영역 상태. 답한 뒤 배지가 바뀌었으면 한 번 표시한다
+let CUR = null;  // 업무모드·다른 탭 기록이 바뀔 때 다시 그릴 화면(첫 화면, 오답 분석). 그 밖의 화면은 null
 
 /* ---------- helpers ---------- */
 const $view = document.getElementById("view");
+const setView = v => $view.setAttribute("data-v", v);   // 화면 종류. 첫 화면만 넓은 2단, 나머지는 읽기 폭
+const REDUCED = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 const kbd = s => esc(s).replace(/`([^`]+)`/g, '<kbd>$1</kbd>');
 // v: 변수 풀이(render.js makeVars의 section). 계산기 꿀팁 상자 전체가 한 섹션이다.
 const calcHtml = (q, v) => { const leg = t => v ? v.line(t) : ""; return !q.calc ? "" : `<div class="calc"><h3>계산기 꿀팁</h3>
@@ -103,6 +108,61 @@ function areaStats(id, ox){
 }
 const wrongIds = () => Object.keys(STATS).filter(id => Q[id] && STATS[id].last === 0);
 
+/* ---------- 날짜별 기록, 추세선, 상태 배지 ---------- */
+const pad2 = n => String(n).padStart(2, "0");
+const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+// 오늘까지 n일의 날짜 키(오래된 날부터)
+const lastDays = n => Array.from({length:n}, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (n - 1 - i)); return dayKey(d); });
+// 오늘 기록에 한 문항을 더하거나(sign 1) 뺀다(sign -1, 패스 취소). 다른 탭 기록과 합친 뒤 쓴다
+function logDay(area, ok, isNew, sign){
+  const k = dayKey(Date.now());
+  DAYS = V.update(localStorage, K.days, v => V.days(v, hasArea), V.mergeDays, DAYS, all => {
+    const d = all[k] || {n:0, c:0, u:0, a:{}}, a = d.a[area] || [0, 0];
+    d.n = Math.max(0, d.n + sign); d.c = Math.max(0, Math.min(d.n, d.c + (ok ? sign : 0))); d.u = Math.max(0, Math.min(d.n, d.u + (isNew ? sign : 0)));
+    a[0] = Math.max(0, a[0] + sign); a[1] = Math.max(0, Math.min(a[0], a[1] + (ok ? sign : 0)));
+    d.a[area] = a; all[k] = d;
+  });
+}
+// 연속 학습일: 오늘(오늘 아직 안 풀었으면 어제)부터 거꾸로 이어진 날 수.
+// 날짜별 기록이 생기기 전에 푼 날도 문제별 마지막 푼 시각(STATS t)으로 센다
+function studyStreak(){
+  const on = new Set(Object.keys(DAYS).filter(k => DAYS[k].n > 0));
+  Object.keys(STATS).forEach(id => { if(Q[id] && STATS[id].t > 0) on.add(dayKey(STATS[id].t)); });
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  if(!on.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while(on.has(dayKey(d))){ n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+// 작은 추세선(인라인 SVG). vals: 날마다 값 또는 null(기록 없는 날은 앞 값을 잇는다). lo·hi를 주면 그 범위로 그린다.
+// 값이 하나도 없으면 바닥에 평평한 점선만 그린다. label이 있으면 그림으로 읽히고, 없으면 화면 낭독에서 뺀다
+function spark(vals, o){
+  const w = o.w, h = o.h, p = 3, cls = `spark${o.cls ? " " + o.cls : ""}`;
+  const aria = o.label ? `role="img" aria-label="${esc(o.label)}"` : `aria-hidden="true"`;
+  const known = vals.filter(v => v != null);
+  if(!known.length) return `<svg class="${cls} none" viewBox="0 0 ${w} ${h}" ${aria} width="${w}" height="${h}"><line x1="0" y1="${h - p}" x2="${w}" y2="${h - p}"/></svg>`;
+  let lo = o.lo != null ? o.lo : Math.min(...known), hi = o.hi != null ? o.hi : Math.max(...known);
+  if(hi === lo){ lo -= 1; hi += 1; }
+  let prev = null;
+  const step = w / (vals.length - 1);
+  const pts = vals.map((v, i) => { if(v != null) prev = v; return prev == null ? null : [+(i * step).toFixed(1), +(h - p - (prev - lo) / (hi - lo) * (h - 2 * p)).toFixed(1)]; }).filter(Boolean);
+  if(pts.length === 1) pts.unshift([0, pts[0][1]]);
+  const end = pts[pts.length - 1];
+  return `<svg class="${cls}" viewBox="0 0 ${w} ${h}" ${aria} width="${w}" height="${h}"><polyline points="${pts.map(x => x.join(",")).join(" ")}"/><circle cx="${end[0]}" cy="${end[1]}" r="2.5"/></svg>`;
+}
+// 영역 정답률 7일 추세(4지선다·OX 합산)
+const areaTrend = id => lastDays(7).map(k => { const a = DAYS[k] && DAYS[k].a[id]; return a && a[0] ? a[1] / a[0] : null; });
+// 영역 상태: next 이어서, weak 약점(3문제 이상 풀고 정답률 60% 미만), done 완료(전부 풀어 봄), on 진행, no 미시작
+const WEAK_MIN = 3, WEAK_RATE = .6;
+function areaState(st, cont){
+  if(cont) return "next";
+  if(st.seen >= WEAK_MIN && st.good / st.seen < WEAK_RATE) return "weak";
+  if(st.total && st.seen === st.total) return "done";
+  return st.seen ? "on" : "no";
+}
+const BADGE = {next:["이어서", "이어서"], weak:["약점", "재확인"], done:["완료", "완료"], on:["진행", "진행"], no:["미시작", "미확인"]};
+const badgeHtml = (s, extra) => `<span class="badge b-${s}${extra ? " " + extra : ""}">${BADGE[s][WORK ? 1 : 0]}</span>`;
+
 /* ---------- sessions ---------- */
 function makeItem(qid){
   const q = Q[qid];
@@ -115,6 +175,11 @@ function start(mode, title, qids, keepOrder){
   save(K.sess, S); renderQuiz();
 }
 function startArea(id){ start("area", D[id].title, mcOf(id).map(q => q.id)); }
+// 이어서 풀기(풀던 세션이 없을 때): 그 영역의 안 푼 문제부터, 그다음 푼 문제
+function continueArea(id){
+  const qs = mcOf(id), mix = a => OPTS.shuffleQ ? shuffle(a) : a;
+  start("area", D[id].title, mix(qs.filter(q => !STATS[q.id]).map(q => q.id)).concat(mix(qs.filter(q => STATS[q.id]).map(q => q.id))), true);
+}
 function startSubject(n){
   const ids = AREAS.filter(a => D[a].subject === n).flatMap(a => mcOf(a).map(q => q.id));
   const s = subjOf(n); start("subject", `${s.name} 전체`, ids);
@@ -167,6 +232,7 @@ function renderHome(){
   adQuizOff();
   setTab("quiz");
   setTitle("");
+  setView("home");
   const total = Object.keys(Q).length;   // 통계는 OX 포함
   const nOx = oxAll().length, nMc = total - nOx;
   const seen = Object.keys(STATS).filter(id => Q[id]).length;
@@ -177,8 +243,41 @@ function renderHome(){
   const T = (normal, work) => WORK ? work : normal;
   const fresh = !seen && !resume && !WORK;
   const nForm = FORMULAS.reduce((n, g) => n + g.items.length, 0);
-  // 기록이 없는 첫 방문자에게는 통계 대신 소개 카드를 보여 준다. 한 문제라도 풀면 통계 카드로 바뀐다.
-  let h = fresh ? `<section class="card hero intro">
+  // 이어서 풀 영역: 풀던 영역 세션이 있으면 그 영역, 없으면 가장 최근에 푼 영역 중 안 푼 문제가 남은 곳
+  const curArea = resume && S.mode === "area" ? Q[S.items[S.i].qid].area : null;
+  const lastT = id => mcOf(id).reduce((m, q) => Math.max(m, STATS[q.id] ? STATS[q.id].t : 0), 0);
+  const contArea = !resume && seen ? AREAS.filter(a => { const st = areaStats(a); return st.seen < st.total; }).sort((a, b) => lastT(b) - lastT(a))[0] || null : null;
+  const nextArea = curArea || contArea;
+
+  // 지표 띠: 정답률, 연속 학습일, 남은 문항. 각각 7일 추세선
+  const rows = lastDays(7).map(k => DAYS[k]), today = rows[6];
+  const hasDays = rows.some(d => d && d.n);
+  const acc = seen ? Math.round(good / seen * 100) : null;
+  const streak = studyStreak();
+  const rem = total - seen;
+  let after = 0;
+  const remS = rows.slice().reverse().map(d => { const v = rem + after; after += d ? d.u : 0; return v; }).reverse();
+  const none = T("아직 기록 없음", "아직 기록 없음");
+  const pctOf = d => Math.round(d.c / d.n * 100);
+  const kpi = (label, num, unit, note, sp) => `<div class="kpi-cell"><p class="kpi-l">${label}</p>
+      <p class="kpi-n"><b>${num}</b>${unit ? `<small>${unit}</small>` : ""}</p>${sp}<p class="kpi-note">${note}</p></div>`;
+  const d0 = new Date();
+  let h = `${fresh ? "" : `<h1 class="sr-only">${T("투자자산운용사 문제와 해설", "Weekly Brief")}</h1>`}<section class="kpi" aria-label="${T("오늘의 학습 지표", "오늘의 지표")}"><div class="kpi-in">
+    ${kpi(T("최근 정답률", "최근 일치율"), acc == null ? "–" : acc, acc == null ? "" : "%",
+      today && today.n ? T(`오늘 ${pctOf(today)}% · ${today.n}문항`, `오늘 ${pctOf(today)}% · ${today.n}건`) : hasDays ? T("7일 일별 정답률", "7일 일별 일치율") : none,
+      spark(rows.map(d => d && d.n ? d.c / d.n : null), {w:120, h:28, lo:0, hi:1, label: hasDays ? T("최근 7일 일별 정답률: ", "최근 7일 일별 일치율: ") + rows.map(d => d && d.n ? pctOf(d) + "%" : "기록 없음").join(", ") : ""}))}
+    ${kpi(T("연속 학습일", "연속 확인일"), streak, "일",
+      today && today.n ? T(`오늘 ${today.n}문항 풀이`, `오늘 ${today.n}건`) : streak ? T("오늘은 아직 안 풂", "오늘은 아직") : none,
+      spark(rows.map(d => d ? d.n : 0), {w:120, h:28, lo:0, label: hasDays ? T("최근 7일 푼 문항 수: ", "최근 7일 확인 건수: ") + rows.map(d => d ? d.n : 0).join(", ") : ""}))}
+    ${kpi(T("남은 문항", "남은 항목"), rem, `/ ${total}`,
+      today && today.u ? T(`오늘 새로 ${today.u}문항`, `오늘 새로 ${today.u}건`) : hasDays ? T("7일 남은 문항", "7일 남은 항목") : none,
+      spark(hasDays ? remS : [null], {w:120, h:28, label: hasDays ? T("최근 7일 남은 문항: ", "최근 7일 남은 항목: ") + remS.join(", ") : ""}))}
+    <p class="kpi-meta"><b>${d0.getFullYear()}. ${d0.getMonth() + 1}. ${d0.getDate()}</b> ${T("기준", "기준")}${T(`<br>시험 3과목 100문항<br>과목별 40%, 전체 70% 이상 합격`, "")}</p>
+  </div></section>`;
+
+  // 오른쪽(폰에서는 위): 이어서 풀기, 모의고사, 바로 가기, 설정
+  let side = "";
+  if(fresh) side = `<section class="card hero intro">
     <h1>투자자산운용사 문제 ${nMc}개, 보기마다 해설</h1>
     <p class="muted small">가입 없이 바로 풉니다. 기록은 이 기기 브라우저에만 저장됩니다.</p>
     <ul class="facts">
@@ -194,50 +293,68 @@ function renderHome(){
       ${nOx ? `<a class="chip" href="#ox">OX 퀴즈 ${nOx}문항</a>` : ""}
       <button class="chip" id="workInfo">업무모드</button>
     </div>
-  </section>` : `<section class="card hero">
-    <h1 class="sr-only">${T("투자자산운용사 문제와 해설", "Weekly Brief")}</h1>
-    <p><b>${T("과목을 고르고 문제를 풀면 바로 정답과 해설이 나옵니다.", "분류를 고르면 항목별 검토 메모가 열립니다.")}</b> <span class="muted small">${T("진행 기록은 이 기기 브라우저에 저장됩니다.", "진행 기록은 이 기기에만 저장됩니다.")}</span></p>
-    <div class="stats">
-      <div class="stat"><b>${total}</b><span>${T("전체 문제", "전체 항목")}</span></div>
-      <div class="stat"><b>${seen}</b><span>${T("풀어본 문제", "확인한 항목")}</span></div>
-      <div class="stat"><b>${seen ? Math.round(good/seen*100) : 0}%</b><span>${T("최근 정답률", "최근 일치율")}</span></div>
-    </div>
-    ${resume ? `<button class="btn primary block" id="resume">${T(`이어서 풀기 · ${esc(S.title)}`, "이어서 보기")} ${S.i+1}/${S.items.length}</button>` : ""}
-    <button class="btn ${resume ? "" : "primary"} block" id="mock">${T(`실전 모의고사 100문항 <span class="small" style="font-weight:500">· 실제 출제 비율</span>`, "종합 점검 100건")}</button>
-    <p class="muted small mockinfo">${MOCK.runs ? T(`모의고사 ${esc(MOCK.runs)}회 · 지금까지 출제된 문제 ${esc(mockSeenCount())} / ${esc(mockPool())}`, `종합 점검 ${esc(MOCK.runs)}회 · 확인 범위 ${esc(mockSeenCount())} / ${esc(mockPool())}`) : T("풀 때마다 다른 문제가 나옵니다. 문제은행을 한 바퀴 다 돌 때까지 같은 문제는 다시 나오지 않습니다.", "매번 다른 항목으로 구성됩니다.")}</p>
-    <button class="btn block" id="calc">${T(`계산 문제만 풀기 <span class="small" style="font-weight:500">· ${calcIds().length}문제, 계산기 꿀팁 포함</span>`, `계산 항목 ${calcIds().length}건`)}</button>
-    ${wrong ? `<button class="btn block" id="wrong">${T(`오답노트 ${wrong}문제 다시 풀기`, `재확인 ${wrong}건`)}</button>` : ""}
-    ${Object.keys(STATS).some(id => Q[id] && STATS[id].w > 0) ? `<a class="btn block" href="#review">${T("오답 분석 · 틀린 횟수별, 영역별", "재확인 현황")}</a>` : ""}
-    <div class="opts">
-      <label><input type="checkbox" id="optQ" ${OPTS.shuffleQ ? "checked" : ""}> ${T("문제 순서 섞기", "항목 순서 섞기")}</label>
-      <label><input type="checkbox" id="optC" ${OPTS.shuffleC ? "checked" : ""}> ${T("보기 순서 섞기", "선택지 순서 섞기")}</label>
-    </div>
-  </section>
-  <div class="links2">
-    <a class="card linkcard" href="#ox"><b>${T("OX 퀴즈", "빠른 점검")}</b><span>${T(nOx ? `O·X 문항 ${nOx}개, 영역별 빠른 드릴` : "O·X 빠른 드릴, 문항 준비 중", nOx ? `${nOx}건 빠른 점검` : "준비 중")}</span></a>
-    <a class="card linkcard" href="#formulas"><b>${T("공식 암기", "용어집")}</b><span>${T(`외워야 할 공식 ${nForm}개를 영역별로, 가리고 외우기 가능`, `공식 ${nForm}개 정리`)}</span></a>
-    <a class="card linkcard" href="#calculator"><b>${T("계산기 사용법", "참고자료")}</b><span>${T("일반·공학용 어떤 걸 쓸지, 키 누르는 법, 시험장 요령", "계산기 종류별 사용 정리")}</span></a>
-  </div>`;
+  </section>`;
+  else {
+    const hasCont = resume || contArea;
+    if(resume) side += `<section class="card side-card">
+      <h2>${T("이어서 풀기", "이어서 보기")}</h2>
+      <p class="big">${T(esc(S.title), "진행 중인 항목")}</p>
+      <p class="muted small">${T(`${S.items.length}문항 중 ${S.i + 1}번째부터`, `${S.items.length}건 중 ${S.i + 1}번째부터`)}</p>
+      <button class="btn primary block" id="resume">${T(`이어서 풀기 · ${esc(S.title)}`, "이어서 보기")} ${S.i+1}/${S.items.length}</button>
+    </section>`;
+    else if(contArea){ const st = areaStats(contArea); side += `<section class="card side-card">
+      <h2>${T("이어서 풀기", "이어서 보기")}</h2>
+      <p class="big">${esc(D[contArea].title)}</p>
+      <p class="muted small">${T(`${st.total}문항 중 ${st.seen}문항 풂 · 안 푼 문항부터`, `${st.total}건 중 ${st.seen}건 확인`)}</p>
+      <button class="btn primary block" id="cont">${T(`이어서 풀기 · ${esc(D[contArea].title)}`, `이어서 보기 · ${esc(D[contArea].title)}`)}</button>
+    </section>`; }
+    side += `<section class="card side-card">
+      <h2>${T("실전 모의고사 100문항", "종합 점검 100건")}</h2>
+      <p class="muted small mockinfo">${MOCK.runs ? T(`모의고사 ${esc(MOCK.runs)}회 · 지금까지 출제된 문제 ${esc(mockSeenCount())} / ${esc(mockPool())}`, `종합 점검 ${esc(MOCK.runs)}회 · 확인 범위 ${esc(mockSeenCount())} / ${esc(mockPool())}`) : T("실제 출제 비율대로 뽑습니다. 문제은행을 한 바퀴 다 돌 때까지 같은 문제는 다시 나오지 않습니다.", "매번 다른 항목으로 구성됩니다.")}</p>
+      <button class="btn ${hasCont ? "" : "primary"} block" id="mock">${T(MOCK.runs ? `모의고사 ${esc(MOCK.runs + 1)}회 시작` : "모의고사 시작", "종합 점검 시작")}</button>
+    </section>
+    <nav class="card side-list" aria-label="${T("바로 가기", "바로 가기")}">
+      ${wrong ? `<button class="linkcard" id="wrong"><b>${T(`오답노트 ${wrong}문제 다시 풀기`, `재확인 ${wrong}건`)}</b><span>${T("최근에 틀린 문제", "최근 불일치")}</span></button>` : ""}
+      ${Object.keys(STATS).some(id => Q[id] && STATS[id].w > 0) ? `<a class="linkcard" href="#review"><b>${T("오답 분석", "재확인 현황")}</b><span>${T("틀린 횟수별, 영역별", "횟수별, 영역별")}</span></a>` : ""}
+      <button class="linkcard" id="calc"><b>${T("계산 문제만 풀기", "계산 항목")}</b><span>${T(`${calcIds().length}문제, 계산기 꿀팁`, `${calcIds().length}건`)}</span></button>
+      <a class="linkcard" href="#ox"><b>${T("OX 퀴즈", "빠른 점검")}</b><span>${T(nOx ? `O·X 문항 ${nOx}개, 영역별 빠른 드릴` : "O·X 빠른 드릴, 문항 준비 중", nOx ? `${nOx}건 빠른 점검` : "준비 중")}</span></a>
+      <a class="linkcard" href="#formulas"><b>${T("공식 암기", "용어집")}</b><span>${T(`외워야 할 공식 ${nForm}개, 가리고 외우기`, `공식 ${nForm}개 정리`)}</span></a>
+      <a class="linkcard" href="#calculator"><b>${T("계산기 사용법", "참고자료")}</b><span>${T("일반·공학용, 키 누르는 법, 시험장 요령", "계산기 종류별 사용 정리")}</span></a>
+    </nav>
+    <section class="card side-card opts-card">
+      <h2 class="sr-only">${T("풀이 설정", "보기 설정")}</h2>
+      <div class="opts">
+        <label><input type="checkbox" id="optQ" ${OPTS.shuffleQ ? "checked" : ""}> ${T("문제 순서 섞기", "항목 순서 섞기")}</label>
+        <label><input type="checkbox" id="optC" ${OPTS.shuffleC ? "checked" : ""}> ${T("보기 순서 섞기", "선택지 순서 섞기")}</label>
+      </div>
+      <p class="muted small">${T("진행 기록은 이 기기 브라우저에 저장됩니다.", "진행 기록은 이 기기에만 저장됩니다.")}</p>
+    </section>`;
+  }
+
+  // 왼쪽(폰에서는 아래): 과목별 영역 목록. 한 줄에 이름, 시험 문항 수, 푼 수, 정답률, 7일 추세선, 상태 배지
+  let toc = "";
   SUBJECTS.slice().sort((a,b) => (a.n||9) - (b.n||9)).forEach(s => {
     const areas = AREAS.filter(a => D[a].subject === s.n);
     if(!areas.length) return;
-    const qn = areas.reduce((n,a) => n + mcOf(a).length, 0);   // 4지선다만. OX는 영역 카드에 따로 적는다
+    const qn = areas.reduce((n,a) => n + mcOf(a).length, 0);   // 4지선다만. OX는 OX 퀴즈 탭에서
     const label = s.name === "2026" ? s.full : T(s.name, `분류 ${s.n}`);
-    h += `<section class="subject" style="--c:${s.color}">
-      <div class="subject-head"><span class="dot"></span><h2>${esc(label)}</h2>
-        <span class="sub">${T(`${s.exam ? `시험 ${s.exam}문항 · ` : ""}문제 ${qn}개`, `${qn}건`)}</span></div>
-      ${s.n ? `<p class="muted small" style="margin:-4px 0 10px">${esc(s.full)}</p>` : `<p class="muted small" style="margin:-4px 0 10px">${T("세법 개정, 시험 일정·구성 등 2026년에 바뀐 내용", "세법 개정 등 정리 이후 바뀐 내용")}</p>`}
+    toc += `<section class="subject" style="--c:${s.color}">
+      <div class="subject-head"><h2>${s.n ? `<span class="sj">${esc(label)}</span>${esc(s.full)}` : esc(label)}</h2>
+        <span class="sub">${s.n ? T(`시험 ${s.exam}문항 · 과락 ${Math.ceil(s.exam * .4)}문항 미만`, `${qn}건`) : T("세법 개정, 시험 일정·구성 등 2026년에 바뀐 내용", "정리 이후 바뀐 내용")}</span></div>
+      <div class="ahead" aria-hidden="true"><span>${T("영역", "항목")}</span><span>${T("시험", "")}</span><span>${T("풀이", "확인")}</span><span>${T("정답률", "일치율")}</span><span>7일</span><span>상태</span></div>
       <div class="areas">${areas.map(a => {
-        const st = areaStats(a), d = D[a], no = oxOf(a).length, den = st.total || 1;
-        return `<button class="card area" data-area="${esc(a)}" style="--c:${s.color}">
+        const st = areaStats(a), d = D[a];
+        return `<button class="area" data-area="${esc(a)}">
           <span class="t">${esc(d.title)}</span>
-          <span class="m">${T(`${d.examCount ? `시험 ${d.examCount}문항 · ` : ""}문제 ${st.total}개${no ? ` (OX ${no}개 별도)` : ""} · 푼 문제 ${st.seen}${st.seen ? ` · 정답 ${st.good}` : ""}`, `${st.total}건 · 확인 ${st.seen}${st.seen ? ` · 일치 ${st.good}` : ""}`)}</span>
-          <span class="meter" aria-hidden="true"><i class="g" style="width:${st.good/den*100}%"></i><i class="b" style="width:${st.bad/den*100}%"></i></span>
+          <span class="m"><span class="x">${d.examCount ? T(`<span class="u">시험 </span>${d.examCount}<span class="u">문항</span>`, "") : ""}</span><span class="p"><span class="u">${T("풀이 ", "확인 ")}</span>${st.seen}/${st.total}</span><span class="r"><span class="u">${T("정답률 ", "일치율 ")}</span>${st.seen ? Math.round(st.good / st.seen * 100) + "%" : "–"}</span></span>
+          ${spark(areaTrend(a), {w:56, h:18})}
+          ${badgeHtml(areaState(st, a === nextArea))}
         </button>`;
       }).join("")}</div>
-      ${areas.length > 1 ? `<button class="btn block subj-all" data-subj="${esc(s.n)}">${T(`${esc(s.name)} 전체 ${qn}문제 풀기`, `${esc(label)} 전체 ${qn}건`)}</button>` : ""}
+      ${areas.length > 1 ? `<button class="btn subj-all" data-subj="${esc(s.n)}">${T(`${esc(s.name)} 전체 ${qn}문제 풀기`, `${esc(label)} 전체 ${qn}건`)}</button>` : ""}
     </section>`;
   });
+  h += `<div class="home"><div class="side">${side}</div><div class="toc">${toc}</div></div>`;
   h += `<p class="foot">${T(`출처: 공개된 법령·규정과 공식 자료를 바탕으로, 시중 수험 자료에서 확인한 출제 범위를 참고해 운영자가 직접 새로 작성한 연습문제입니다. 실제 기출문제가 아니며, 다른 교재나 문제집의 문제·보기·해설 문장을 옮기지 않았습니다. 2026년 법령 기준으로 확인했습니다.
     시험 구성과 합격 기준(과목별 40% 이상, 전체 70% 이상)은 한국금융투자협회 공지를 기준으로 합니다.
     최종 확인은 <a href="https://license.kofia.or.kr" target="_blank" rel="noopener">금융투자협회 자격시험센터</a>에서 하세요.<br>`, "")}
@@ -248,8 +365,9 @@ function renderHome(){
     const n = S.items.findIndex((_, i) => S.ans[i] === undefined);
     S.i = n < 0 ? S.items.length : n; save(K.sess, S); renderQuiz();
   });
+  on("cont", () => continueArea(contArea));
   on("mock", startMock); on("wrong", startWrong); on("calc", startCalc);
-  on("pick", () => { const el = $view.querySelector(".subject"); if(el) el.scrollIntoView({behavior:"smooth", block:"start"}); });
+  on("pick", () => { const el = $view.querySelector(".subject"); if(el) el.scrollIntoView({behavior: REDUCED() ? "auto" : "smooth", block:"start"}); });
   on("workInfo", () => toast("업무모드: 화면 색을 무채색으로 바꾸고 제목을 간단하게 표시합니다. 화면 가리기: Esc 두 번으로 잠시 화면을 가립니다."));
   const opt = (id, k) => { const el = document.getElementById(id); if(el) el.onchange = e => { OPTS[k] = e.target.checked; save(K.opts, OPTS); }; };
   opt("optQ", "shuffleQ"); opt("optC", "shuffleC");
@@ -258,7 +376,7 @@ function renderHome(){
   let armed = false;
   on("reset", e => {
     if(!armed){ armed = true; e.target.textContent = "한 번 더 누르면 모든 기록이 지워집니다"; setTimeout(() => { armed = false; if(e.target.isConnected) e.target.textContent = T("학습 기록 모두 지우기", "기록 모두 지우기"); }, 3000); return; }
-    STATS = {}; S = null; MOCK = {runs:0, seen:{}}; save(K.stats, STATS); save(K.mock, MOCK); localStorage.removeItem(K.sess); toast("기록을 지웠습니다."); renderHome();
+    STATS = {}; S = null; MOCK = {runs:0, seen:{}}; DAYS = {}; save(K.stats, STATS); save(K.mock, MOCK); localStorage.removeItem(K.sess); localStorage.removeItem(K.days); toast("기록을 지웠습니다."); renderHome();
   });
   window.scrollTo(0,0);
 }
@@ -275,25 +393,29 @@ function renderQuiz(){
   const correct = done && picked === q.answer;
   const passed = picked === PASS;
   setTitle(`${S.i+1}/${S.items.length}`);
+  setView("quiz");
+  const T = (normal, work) => WORK ? work : normal;
   let body;
+  // 답한 뒤 보기 안에 글자 표시(색만으로 정오를 알리지 않는다)
+  const mark = v => !done ? "" : v === q.answer ? `<span class="cm good">${T("정답", "일치")}</span>` : v === picked ? `<span class="cm bad">${T("내 선택", "내 선택")}</span>` : "";
   if(q.type === "ox"){
     const cls = v => !done ? "" : (v === q.answer ? "correct" : (v === picked ? "wrong" : ""));
     body = `<div class="ox" role="group" aria-label="O 또는 X 선택">
-      <button class="oxbtn ${cls(true)}" data-ox="1" ${done ? "disabled" : ""} aria-label="O, 맞다">O<small>맞다</small></button>
-      <button class="oxbtn ${cls(false)}" data-ox="0" ${done ? "disabled" : ""} aria-label="X, 틀리다">X<small>틀리다</small></button>
+      <button class="oxbtn ${cls(true)}" data-ox="1" ${done ? "disabled" : ""} aria-label="O, 맞다">O<small>맞다</small>${mark(true)}</button>
+      <button class="oxbtn ${cls(false)}" data-ox="0" ${done ? "disabled" : ""} aria-label="X, 틀리다">X<small>틀리다</small>${mark(false)}</button>
     </div>`;
   } else {
     body = `<div class="choices">${it.order.map((orig, k) => {
       let cls = "";
       if(done){ cls = orig === q.answer ? "correct" : (orig === picked ? "wrong" : "dim"); }
-      return `<button class="choice ${cls}" data-c="${esc(orig)}" ${done ? "disabled" : ""}><span class="n">${k+1}</span><span>${esc(q.choices[orig])}</span></button>`;
+      return `<button class="choice ${cls}" data-c="${esc(orig)}" ${done ? "disabled" : ""}><span class="n">${k+1}</span><span class="ct">${esc(q.choices[orig])}</span>${mark(orig)}</button>`;
     }).join("")}</div>`;
   }
   let verdict = "";
   if(done){
     const ansText = q.type === "ox" ? (q.answer ? "정답 O" : "정답 X") : `정답 ${it.order.indexOf(q.answer)+1}번`;
     verdict = `<div class="verdict ${correct ? "good" : "bad"}${passed ? " passed" : ""}" role="status">
-        <span class="mark" aria-hidden="true">${correct ? "O" : passed ? "?" : "X"}</span><span>${correct ? "정답" : passed ? "패스" : "오답"}</span>
+        <span class="mark" aria-hidden="true">${correct ? "O" : passed ? "?" : "X"}</span><span class="vt">${correct ? "정답" : passed ? "패스" : "오답"}</span>
         <span class="ans">${esc(ansText)}</span></div>
       ${correct ? `<label class="guess"><input type="checkbox" id="guess" ${S.guess && S.guess[S.i] ? "checked" : ""}> 찍어서 맞았어요, 오답노트에 넣기</label>` : ""}
       <div class="explain">${explainBody(q, it.order, picked, true, "참고 단원")}</div>`;
@@ -302,12 +424,14 @@ function renderQuiz(){
   const answered = Object.keys(S.ans).length;
   // OX 퀴즈는 연속 정답 수를 위에 보여 준다(답한 문항까지)
   const streak = S.mode === "ox" ? streakAt(done ? S.i : S.i - 1) : 0;
+  // 문제 화면 배지 행: 첫 화면 영역 한 줄과 같은 상태 배지. 답하면 그 자리에서 상태가 바뀐다(바뀐 순간만 표시)
+  const ast = areaStats(q.area, isOx(q));
   $view.innerHTML = `
     <div class="qtop"><span class="count">${S.i+1} / ${S.items.length}</span><span>${esc(S.title)}</span><span class="spacer"></span>${S.mode === "ox" ? `<span class="streak${streak ? " on" : ""}" aria-live="polite">연속 정답 ${streak}</span>` : ""}
       <button class="linkbtn" id="quit">${answered ? "그만하고 채점" : "나가기"}</button></div>
     <div class="bar" aria-hidden="true"><i style="width:${(S.i + (done?1:0))/S.items.length*100}%"></i></div>
     <article class="card qcard" style="--c:${color}">
-      <span class="tag">${esc(d.title)}</span>${q.calc ? `<span class="tag" style="--c:var(--warn);margin-left:6px">계산</span>` : ""}
+      <div class="badges"><span class="tag">${esc(d.title)}</span>${q.calc ? `<span class="tag">계산</span>` : ""}${isOx(q) ? `<span class="tag">OX</span>` : ""}${badgeHtml(areaState(ast), BUMP && BUMP.qid === it.qid && BUMP.before !== areaState(ast) ? "changed" : "")}<span class="bmeta">${ast.seen ? T(`정답률 ${Math.round(ast.good / ast.seen * 100)}%`, `일치율 ${Math.round(ast.good / ast.seen * 100)}%`) + " · " : ""}${ast.seen}/${ast.total}</span></div>
       <p class="qtext">${esc(q.q)}</p>
       ${body}
       ${done ? "" : `<button class="btn block passbtn" id="pass">모르겠어요 (패스)</button>`}
@@ -332,26 +456,31 @@ function renderQuiz(){
     S.items = S.items.slice(0, Math.max(...Object.keys(S.ans).map(Number)) + 1);
     S.i = S.items.length; save(K.sess, S); renderResult();
   };
+  BUMP = null;
   adQuiz(done ? `${S.startedAt}:${S.i}` : null);
-  if(done){ const v = $view.querySelector(".verdict"); if(v && v.getBoundingClientRect().top > innerHeight - 140) v.scrollIntoView({behavior:"smooth", block:"start"}); }
+  if(done){ const v = $view.querySelector(".verdict"); if(v && v.getBoundingClientRect().top > innerHeight - 140) v.scrollIntoView({behavior: REDUCED() ? "auto" : "smooth", block:"start"}); }
   else window.scrollTo(0,0);
 }
 function answer(v){
   if(!S || S.ans[S.i] !== undefined) return;
   const q = Q[S.items[S.i].qid];
   S.ans[S.i] = v;
+  BUMP = {qid: q.id, before: areaState(areaStats(q.area, isOx(q)))};
   const ok = v === q.answer, pass = v === PASS;
   // 패스 취소에 쓰려고 패스 전 기록을 세션에 둔다. 다음 문제로 넘어가면 지운다
   if(pass) S.passUndo = {i: S.i, prev: STATS[q.id] ? Object.assign({}, STATS[q.id]) : null};
   // 다른 탭이 쓴 기록과 합친 뒤 이 문제 기록만 고쳐 쓴다(두 탭에서 동시에 풀어도 기록을 잃지 않음)
   // 패스는 틀린 것으로 센다(w+1, last=0)고 패스 횟수 p를 따로 쌓는다. lk: 최근 결과 o 맞음, x 틀림, p 패스, g 찍어서 맞음
+  let isNew = false;
   STATS = V.update(localStorage, K.stats, v => V.stats(v, hasQ), V.mergeStats, STATS, all => {
+    isNew = !all[q.id];
     const st = Object.assign({c:0, w:0}, all[q.id]);
     if(ok) st.c++; else st.w++;
     if(pass) st.p = (st.p || 0) + 1;
     st.last = ok ? 1 : 0; st.lk = ok ? "o" : pass ? "p" : "x"; st.t = Date.now();
     all[q.id] = st;
   });
+  logDay(q.area, ok, isNew, 1);
   save(K.sess, S);
   if(navigator.vibrate && !ok) try{ navigator.vibrate(60); }catch(e){}
   renderQuiz();
@@ -379,6 +508,7 @@ function undoPass(){
     // 시각(t)은 지금으로 둔다. 다른 탭이 가진 패스 기록보다 새로워야 병합 때 되살아나지 않는다
     if(prev) all[q.id] = Object.assign({}, prev, {t: Date.now()}); else delete all[q.id];
   });
+  logDay(q.area, false, !prev, -1);   // 오늘 기록에서 패스 한 문항을 뺀다
   delete S.ans[S.i]; delete S.passUndo;
   save(K.sess, S); renderQuiz();
 }
@@ -392,6 +522,7 @@ function renderResult(){
   if(!S) return renderHome();
   CUR = null;
   adQuizOff();
+  setView("result");
   setTitle(["결과","요약"]);
   const rows = S.items.map((it, i) => ({it, q:Q[it.qid], a:S.ans[i]})).filter(r => r.a !== undefined);
   const good = rows.filter(r => r.a === r.q.answer).length;
@@ -436,7 +567,7 @@ function renderResult(){
         <button class="btn" id="home">${ox ? "OX 퀴즈로" : "처음으로"}</button>
       </div>
     </section>
-    ${wrongRows.length ? `<h2 style="margin:22px 0 10px">틀린 문제 해설</h2><div class="wlist">${wrongRows.map(r => `
+    ${wrongRows.length ? `<h2 class="wh">틀린 문제 해설</h2><div class="wlist">${wrongRows.map(r => `
       <details class="card witem"><summary>${esc(r.q.q)}</summary>
         <p class="small" style="margin:8px 0 0"><span style="color:var(--bad)">${r.a === PASS ? "패스" : `내 답 ${esc(ansLabel(r, r.a))}`}</span> · <span style="color:var(--good)">정답 ${esc(ansLabel(r, r.q.answer))}</span></p>
         <div class="explain">${explainBody(r.q, r.it.order, r.a, false, D[r.q.area].title)}</div>
@@ -455,6 +586,7 @@ function renderResult(){
 function renderReview(){
   CUR = renderReview;
   adQuizOff();
+  setView("review");
   setTab("quiz");
   setTitle(["오답 분석", "재확인 현황"]);
   const T = (normal, work) => WORK ? work : normal;
@@ -502,7 +634,7 @@ function renderReview(){
 
 /* ---------- tabs ---------- */
 function setTab(name){
-  document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.tab === name));
+  document.querySelectorAll("#tabs a").forEach(a => { a.classList.toggle("on", a.dataset.tab === name); if(a.dataset.tab === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
 }
 // #q=문제id: 정적 문제 페이지의 '사이트에서 풀어보기' 링크. 그 문제부터 같은 영역을 이어서 푼다.
 // OX 문제면 같은 영역의 OX 퀴즈로, 4지선다면 같은 영역의 4지선다로 잇는다.
@@ -532,6 +664,7 @@ function toOx(){ history.replaceState(null, "", location.pathname + location.sea
 function renderOx(){
   CUR = renderOx;
   adQuizOff();
+  setView("ox");
   setTab("ox");
   setTitle(["OX 퀴즈", "빠른 점검"]);
   const T = (normal, work) => WORK ? work : normal;
@@ -552,13 +685,15 @@ function renderOx(){
     if(!areas.length) return;
     const label = s.name === "2026" ? s.full : T(s.name, `분류 ${s.n}`);
     h += `<section class="subject" style="--c:${s.color}">
-      <div class="subject-head"><span class="dot"></span><h2>${esc(label)}</h2><span class="sub">${T(`OX ${areas.reduce((k, a) => k + oxOf(a).length, 0)}문항`, `${areas.reduce((k, a) => k + oxOf(a).length, 0)}건`)}</span></div>
+      <div class="subject-head"><h2>${s.n ? `<span class="sj">${esc(label)}</span>${esc(s.full)}` : esc(label)}</h2><span class="sub">${T(`OX ${areas.reduce((k, a) => k + oxOf(a).length, 0)}문항`, `${areas.reduce((k, a) => k + oxOf(a).length, 0)}건`)}</span></div>
       <div class="areas">${areas.map(a => {
-        const st = areaStats(a, true), pct = st.seen ? `${Math.round(st.good / st.seen * 100)}%` : "-", den = st.total || 1;
-        return `<button class="card area${st.total ? "" : " off"}" data-oxarea="${esc(a)}" style="--c:${s.color}" ${st.total ? "" : "disabled"}>
+        const st = areaStats(a, true), pct = st.seen ? `${Math.round(st.good / st.seen * 100)}%` : "-";
+        const cont = resume && S.title === `OX · ${D[a].title}`;
+        return `<button class="area ox-row${st.total ? "" : " off"}" data-oxarea="${esc(a)}" ${st.total ? "" : "disabled"}>
           <span class="t">${esc(D[a].title)}</span>
           <span class="m">${st.total ? T(`OX ${st.total}개 · 푼 문제 ${st.seen} · 정답률 ${pct}`, `${st.total}건 · 확인 ${st.seen} · 일치율 ${pct}`) : T("OX 문항 준비 중", "준비 중")}</span>
-          <span class="meter" aria-hidden="true"><i class="g" style="width:${st.good/den*100}%"></i><i class="b" style="width:${st.bad/den*100}%"></i></span>
+          ${spark(st.total ? areaTrend(a) : [null], {w:56, h:18})}
+          ${st.total ? badgeHtml(areaState(st, cont)) : `<span class="badge b-no">${T("준비 중", "준비 중")}</span>`}
         </button>`;
       }).join("")}</div>
     </section>`;
@@ -579,6 +714,7 @@ function renderOx(){
 function renderFormulas(){
   CUR = null;
   adQuizOff();
+  setView("formulas");
   setTab("formulas");
   setTitle(["공식 암기","용어집"]);
   const hide = !!OPTS.hideF;
@@ -593,7 +729,7 @@ function renderFormulas(){
     const groups = FORMULAS.filter(g => D[g.area] && D[g.area].subject === sj.n);
     if(!groups.length) return;
     h += `<section class="subject" style="--c:${sj.color}">
-      <div class="subject-head"><span class="dot"></span><h2>${esc(sj.name)}</h2><span class="sub">${esc(sj.full)}</span></div>
+      <div class="subject-head"><h2><span class="sj">${esc(sj.name)}</span>${esc(sj.full)}</h2></div>
       ${groups.map(g => {
         const cq = D[g.area].questions.filter(q => q.calc).map(q => q.id);
         return `<div class="card fgroup">
@@ -661,6 +797,7 @@ function calcSvg(id){
 function renderCalcGuide(){
   CUR = null;
   adQuizOff();
+  setView("calc");
   setTab("calculator");
   setTitle(["계산기 사용법","참고자료"]);
   if(!GUIDE){ $view.innerHTML = `<p class="empty card">안내를 불러오지 못했습니다.</p>`; return; }
@@ -728,14 +865,14 @@ function setTitle(p){   // p: 문자열 또는 [평소, 업무모드]
   realTitle = t ? `${t} · ${appName()}` : appName(); if(!COVER) document.title = realTitle;
 }
 const ICONS = {
-  quiz: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232557d6'/%3E%3Cpath d='M16 40l10-12 8 7 14-17' stroke='white' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+  quiz: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%2315325b'/%3E%3Cpath d='M16 40l10-12 8 7 14-17' stroke='white' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
   doc: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='4' width='44' height='56' rx='6' fill='%236b7280'/%3E%3Cpath d='M20 20h24M20 30h24M20 40h16' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E"
 };
 const TABNAMES = {quiz:["문제 풀기","브리핑"], ox:["OX 퀴즈","빠른 점검"], formulas:["공식 암기","용어집"], calculator:["계산기 사용법","참고자료"]};
 function applyWork(){
   const root = document.documentElement;
   if(WORK) root.setAttribute("data-work", ""); else root.removeAttribute("data-work");
-  document.querySelector(".brand-text").innerHTML = WORK ? "<b>Weekly Brief</b><small>내부 검토 자료</small>" : `<b>${esc(SITE_NAME)}</b><small>투자자산운용사 2026</small>`;
+  document.querySelector(".brand-text").innerHTML = WORK ? "<b>Weekly Brief</b><small>내부 검토 자료</small>" : SITE ? SITE.brandHtml(CFG) : `<b>${esc(SITE_NAME)}</b><small>투자자산운용사 2026</small>`;
   document.querySelectorAll("#tabs a").forEach(a => { a.textContent = TABNAMES[a.dataset.tab][WORK ? 1 : 0]; });
   document.querySelector('link[rel="icon"]').href = WORK ? ICONS.doc : ICONS.quiz;
   const b = document.getElementById("workBtn");
@@ -796,7 +933,8 @@ document.addEventListener("keydown", e => {
 const parse = t => { try{ return JSON.parse(t); }catch(e){ return null; } };
 window.addEventListener("storage", e => {
   if(e.storageArea !== localStorage) return;
-  if(e.key === null){ STATS = {}; MOCK = {runs:0, seen:{}}; }
+  if(e.key === null){ STATS = {}; MOCK = {runs:0, seen:{}}; DAYS = {}; }
+  else if(e.key === K.days){ const v = V.days(parse(e.newValue), hasArea); DAYS = Object.keys(v).length ? V.mergeDays(DAYS, v) : {}; }
   else if(e.key === K.stats){ const v = V.stats(parse(e.newValue), hasQ); STATS = Object.keys(v).length ? V.mergeStats(STATS, v) : {}; }
   else if(e.key === K.mock){ const v = V.mock(parse(e.newValue), hasQ); MOCK = v.runs || Object.keys(v.seen).length ? V.mergeMock(MOCK, v) : {runs:0, seen:{}}; }
   else return;

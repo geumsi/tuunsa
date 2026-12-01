@@ -75,6 +75,41 @@ function session(v, has, isMc){
 }
 const oneOf = (v, list, d) => list.indexOf(v) >= 0 ? v : d;
 
+// 날짜별 풀이 수 {"YYYY-MM-DD": {n, c, u, a:{영역id: [n, c]}}}. n 푼 수, c 맞힌 수, u 처음 푼 문제 수.
+// 첫 화면 지표 띠(연속 학습일, 7일 추세)에 쓴다. 최근 DAYS_KEEP일만 남기고, 형식이 틀린 날은 버린다.
+// hasArea(id): 알려진 영역 id인지
+const DAY = /^\d{4}-\d{2}-\d{2}$/, DAYS_KEEP = 400;
+function days(v, hasArea){
+  const out = {};
+  if(!isObj(v)) return out;
+  Object.keys(v).filter(k => DAY.test(k)).sort().slice(-DAYS_KEEP).forEach(k => {
+    const d = v[k];
+    if(!isObj(d) || !isInt(d.n, 0, MAX) || !isInt(d.c, 0, d.n) || !isInt(d.u, 0, d.n)) return;
+    const a = {};
+    if(isObj(d.a)) Object.keys(d.a).forEach(id => {
+      const x = d.a[id];
+      if(hasArea(id) && Array.isArray(x) && x.length === 2 && isInt(x[0], 0, MAX) && isInt(x[1], 0, x[0])) a[id] = [x[0], x[1]];
+    });
+    out[k] = {n:d.n, c:d.c, u:d.u, a};
+  });
+  return out;
+}
+// 두 탭의 날짜별 기록: 날마다, 영역마다 큰 값. 한 탭이 늘린 수를 다른 탭이 덮어쓰지 않는다
+function mergeDays(a, b){
+  const out = {};
+  Object.keys(a).concat(Object.keys(b)).forEach(k => {
+    const x = a[k], y = b[k];
+    if(!x || !y){ const s = x || y; out[k] = {n:s.n, c:s.c, u:s.u, a:Object.assign({}, s.a)}; return; }
+    const ar = {};
+    Object.keys(x.a).concat(Object.keys(y.a)).forEach(id => {
+      const p = x.a[id] || [0, 0], q = y.a[id] || [0, 0];
+      ar[id] = [Math.max(p[0], q[0]), Math.max(p[1], q[1])];
+    });
+    out[k] = {n:Math.max(x.n, y.n), c:Math.max(x.c, y.c), u:Math.max(x.u, y.u), a:ar};
+  });
+  return out;
+}
+
 // 여러 탭이 같은 기록을 쓸 때 합친다(새 객체를 돌려준다).
 // 문제별 기록은 더 최근(t가 큰) 것을 남긴다.
 function mergeStats(a, b){
@@ -97,7 +132,7 @@ function update(store, key, read, merge, mem, fn){
   try{ store.setItem(key, JSON.stringify(next)); }catch(e){}
   return next;
 }
-const api = {stats, opts, mock, session, oneOf, own, mergeStats, mergeMock, update};
+const api = {stats, opts, mock, session, oneOf, own, mergeStats, mergeMock, update, days, mergeDays};
 root.TuunsaState = api;
 if(typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

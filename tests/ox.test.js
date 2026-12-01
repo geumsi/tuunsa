@@ -22,12 +22,12 @@ test("OX 탭: 영역별 OX 개수, 0개 영역은 비활성, 홈 링크에 OX �
   const v = app.view();
   assert.ok(text(v).includes("OX 퀴즈") && text(v).includes("전체 섞어 풀기 · OX 26문항"));
   assert.ok(/data-oxarea="s1_tax"[^>]*>\s*<span class="t">세제 및 절세전략<\/span>\s*<span class="m">OX 25개 · 푼 문제 0 · 정답률 -/.test(v));
-  assert.ok(/class="card area off" data-oxarea="s1_product"[^>]*disabled/.test(v), "OX 0개 영역은 비활성");
+  assert.ok(/class="area ox-row off" data-oxarea="s1_product"[^>]*disabled/.test(v), "OX 0개 영역은 비활성");
   assert.ok(!v.includes('class="ad"'), "OX 선택 화면에는 광고 없음");
   app.go("");
   assert.ok(app.view().includes('<a class="chip" href="#ox">OX 퀴즈 26문항</a>'), "첫 방문 소개 카드에는 칩");
   const seen = bootOx({"tuunsa-stats": JSON.stringify({s1_tax_001:{c:1, w:0, last:1, t:1}})}).view();
-  assert.ok(/<a class="card linkcard" href="#ox"><b>OX 퀴즈<\/b><span>O·X 문항 26개/.test(seen), "기록이 있으면 링크 카드");
+  assert.ok(/<a class="linkcard" href="#ox"><b>OX 퀴즈<\/b><span>O·X 문항 26개/.test(seen), "기록이 있으면 바로 가기 목록");
 });
 test("실제 data(OX 0개): OX 탭이 비어 있어도 열리고 전체 버튼은 비활성", () => {
   const app = boot({}, {hash:"#ox"});
@@ -152,10 +152,12 @@ test("#q=OX 문제(정적 페이지 링크)는 그 영역 OX 퀴즈로 이어진
   assert.deepStrictEqual([s.mode, s.items[0].qid, s.items.length], ["ox", "s1_tax_ox007", 20]);
   assert.ok(s.items.every(it => /^s1_tax_ox/.test(it.qid)));
 });
-test("영역 문항 수는 OX를 빼고 센다(OX는 따로 표기)", () => {
+test("영역 문항 수는 OX를 빼고 센다(OX는 OX 탭에서 따로 표기)", () => {
   const plain = boot({}).view(), withOx = bootOx({"tuunsa-stats": JSON.stringify({s1_tax_001:{c:1, w:0, last:1, t:1}})}).view();
-  const n = /data-area="s1_tax"[^]*?문제 (\d+)개/.exec(plain)[1];
-  assert.ok(new RegExp(`data-area="s1_tax"[^]*?문제 ${n}개 \\(OX 25개 별도\\)`).test(withOx));
+  // 영역 한 줄의 "푼 수/전체 수"에서 전체 수
+  const total = v => /data-area="s1_tax"[^]*?<span class="p">[^]*?(\d+)\/(\d+)<\/span>/.exec(v).slice(1).map(Number);
+  assert.deepStrictEqual(total(withOx), [1, total(plain)[1]], "OX 25개를 더하지 않는다");
+  assert.ok(text(bootOx({}, {hash:"#ox"}).view()).includes("OX 25개"), "OX 수는 OX 탭에");
   // 첫 방문 소개 문구도 4지선다 수
   assert.ok(text(bootOx({}).view()).includes(`문제 ${/문제 (\d+)개, 보기마다/.exec(text(plain))[1]}개, 보기마다`));
 });

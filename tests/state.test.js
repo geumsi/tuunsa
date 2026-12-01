@@ -112,3 +112,13 @@ test("세션 passUndo: 그 문항이 패스 상태이고 기록 형식이 맞을
   assert.strictEqual(V.session(Object.assign({}, base, {passUndo:{i:0, prev:{c:"<x>"}}}), has, isMc).passUndo, undefined);
   assert.strictEqual(V.session(Object.assign({}, base, {ans:{0:2}, passUndo:{i:0, prev:null}}), has, isMc).passUndo, undefined);
 });
+
+test("날짜별 풀이 수: 형식 검사(날짜 키, c·u ≤ n, 알려진 영역만)와 두 탭 병합(큰 값)", () => {
+  const hasArea = id => id === "s1_tax" || id === "s3_bond";
+  const v = V.days({"2026-12-01": {n:5, c:3, u:2, a:{s1_tax:[5, 3], 모름:[1, 1], s3_bond:[1, 2]}}, "2026-12-02": {n:1, c:2, u:0},
+    "어제": {n:1, c:0, u:0}, "2026-11-30": {n:2, c:1, u:1, a:"x"}}, hasArea);
+  assert.deepStrictEqual(v, {"2026-12-01": {n:5, c:3, u:2, a:{s1_tax:[5, 3]}}, "2026-11-30": {n:2, c:1, u:1, a:{}}});
+  assert.deepStrictEqual(V.days(null, hasArea), {});
+  const m = V.mergeDays({"2026-12-01": {n:5, c:3, u:2, a:{s1_tax:[5, 3]}}}, {"2026-12-01": {n:6, c:3, u:3, a:{s1_tax:[4, 3], s3_bond:[2, 0]}}, "2026-12-02": {n:1, c:1, u:1, a:{}}});
+  assert.deepStrictEqual(m, {"2026-12-01": {n:6, c:3, u:3, a:{s1_tax:[5, 3], s3_bond:[2, 0]}}, "2026-12-02": {n:1, c:1, u:1, a:{}}});
+});

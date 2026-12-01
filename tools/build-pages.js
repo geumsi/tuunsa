@@ -40,10 +40,11 @@ const ansText = q => q.type === "ox" ? (q.answer ? "O (맞다)" : "X (틀리다)
 
 const subjLabel = n => { const s = SUBJECTS.find(x => x.n === n); return s ? (s.n ? s.name : s.full) : ""; };
 const upOf = (opt, depth) => "../".repeat(opt.base.split("/").filter(Boolean).length + depth) || "./";
-const PAGE_CSS = `.sp{padding:18px;margin:6px 0 14px}.sp h1{font-size:1.15rem;line-height:1.55;margin:8px 0 12px}.notice{font-size:.8rem;color:var(--muted);margin:0 0 6px}`
-  + `.sp ol.ch{list-style:none;counter-reset:c;padding:0;margin:0;display:grid;gap:8px}.sp ol.ch li{counter-increment:c;display:flex;gap:10px;padding:12px 14px;border-radius:12px;background:var(--surface2)}.sp ol.ch li::before{content:counter(c);flex:none;font-weight:800;color:var(--muted)}`
-  + `.sp details summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center;margin-top:12px}.crumb{font-size:.82rem;color:var(--muted);margin:6px 0}.crumb a,.pn a,.fix a{color:inherit;display:inline-block;padding:10px 0}`
-  + `.pgad{margin-top:24px}.more{margin-top:40px}.more h2{font-size:1rem;margin:0 0 6px}.pn{display:flex;justify-content:space-between;gap:8px;font-size:.88rem;margin:10px 0}.qlist{padding-left:1.4em}.qlist li{margin:6px 0}.fix{font-size:.78rem;color:var(--muted);margin:8px 0 0}`;
+const PAGE_CSS = `.sp{padding:24px;margin:0 0 16px}.sp h1{font-size:1.25rem;line-height:1.5;margin:12px 0 16px;color:var(--num)}.notice{font-size:.8125rem;color:var(--muted);margin:0 0 12px}`
+  + `.sp ol.ch{list-style:none;counter-reset:c;padding:0;margin:0;display:grid;gap:8px}.sp ol.ch li{counter-increment:c;display:flex;gap:12px;padding:12px 16px;border-radius:var(--r);border:1px solid var(--line);background:var(--surface)}.sp ol.ch li::before{content:counter(c);flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:var(--r-xs);background:var(--surface2);font-weight:700;font-size:.8125rem;color:var(--muted)}`
+  + `.sp details summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center;margin-top:16px;color:var(--accent)}.crumb{font-size:.8125rem;color:var(--muted);margin:16px 0 8px}.crumb a,.pn a,.fix a{color:inherit;display:inline-block;padding:12px 0}`
+  + `.pgad{margin-top:24px}.more{margin-top:40px}.more h2{font-size:1rem;margin:0 0 8px}.pn{display:flex;justify-content:space-between;gap:8px;font-size:.875rem;margin:16px 0;border-top:1px solid var(--line)}.qlist{padding-left:1.4em}.qlist li{margin:8px 0}.fix{font-size:.8125rem;color:var(--muted);margin:8px 0 0}`
+  + `.sp h2{font-size:1rem;margin:24px 0 8px;padding-bottom:8px;border-bottom:2px solid var(--accent)}.sp .explain h2{border:0;padding:0}`;
 
 // 업무모드면 data-work를 붙이고(색만 바뀜), 광고는 아래 슬롯 스크립트가 아예 그리지 않는다.
 const WORK_JS = `<script>try{if(JSON.parse(localStorage.getItem("tuunsa-work")))document.documentElement.setAttribute("data-work","")}catch(e){}</script>`;
@@ -53,7 +54,6 @@ const adJs = up => `<script src="${up}ads.js"></script>
 if(!A||!C||!el)return;var st={work:w,cover:false};el.innerHTML=A.html(C,"page",st);A.fill(el,C,st)})();</script>`;
 
 function layout(cfg, {title, desc, canonical, up, body, jsonld, ad}){
-  const name = SITE.name(cfg);
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -79,8 +79,10 @@ ${jsonld ? `<script type="application/ld+json">${ld(jsonld)}</script>` : ""}
 </head>
 <body>
 <div class="app">
-  <header class="top"><a class="brand" href="${up}" style="text-decoration:none"><span class="brand-text"><b>${esc(name)}</b><small>투자자산운용사 2026</small></span></a></header>
+  ${SITE.headerHtml(cfg, up)}
+  <div class="page">
 ${body}
+  </div>
   <footer class="sitefoot">${SITE.footerHtml(cfg, up)}</footer>
 </div>
 <script src="${up}config.js"></script>
@@ -143,7 +145,7 @@ function questionPage(ctx, area, q, i){
   const body = `  <nav class="crumb" aria-label="위치"><a href="../">${esc(subjLabel(area.subject))}</a> › <a href="./">${esc(area.title)}</a></nav>
   <main class="card sp qcard">
     <p class="notice">투자자산운용사 대비 연습문제입니다. 운영자가 직접 만든 문제이며 실제 기출문제가 아닙니다.</p>
-    <span class="tag">${esc(area.title)} · ${i + 1}/${qs.length}</span>${ox ? ` <span class="tag">OX</span>` : ""}${q.calc ? ` <span class="tag">계산</span>` : ""}
+    <div class="badges"><span class="tag">${esc(area.title)} · ${i + 1}/${qs.length}</span>${ox ? ` <span class="tag">OX</span>` : ""}${q.calc ? ` <span class="tag">계산</span>` : ""}</div>
     <h1>${esc(q.q)}</h1>
     ${choices}
     ${answer}

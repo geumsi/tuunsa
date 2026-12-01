@@ -88,7 +88,6 @@ ${JSON.stringify(ld).replace(/</g, "\\u003c")}
 
 // privacy·terms·404 공용 틀. up: 사이트 루트까지 경로(404는 어느 경로에서든 열리므로 절대 주소)
 function page(cfg, {file, title, body, up, noindex}){
-  const name = SITE.name(cfg);
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -103,8 +102,8 @@ ${noindex ? `<meta name="robots" content="noindex">\n` : `<link rel="canonical" 
 </head>
 <body>
 <div class="app">
-  <header class="top"><a class="brand" href="${up || "./"}" style="text-decoration:none"><span class="brand-text"><b>${esc(name)}</b><small>투자자산운용사 2026</small></span></a></header>
-  <main class="card legal">
+  ${SITE.headerHtml(cfg, up)}
+  <main class="card legal page">
 ${body}
   </main>
   <footer class="sitefoot">${SITE.footerHtml(cfg, up)}</footer>
@@ -148,7 +147,7 @@ function outputs(cfg){
   const out = {};
   let ix = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   ix = replaceBlock(ix, "head", headHtml(cfg));
-  ix = replaceBlock(ix, "brand", `<b>${esc(name)}</b><small>투자자산운용사 2026</small>`);
+  ix = replaceBlock(ix, "brand", SITE.brandHtml(cfg));
   ix = replaceBlock(ix, "foot", SITE.footerHtml(cfg, ""));
   out["index.html"] = ix;
   out["README.md"] = replaceBlock(fs.readFileSync(path.join(ROOT, "README.md"), "utf8"), "url", esc(url), "README.md");
@@ -158,7 +157,7 @@ function outputs(cfg){
     body:`    <h1>페이지를 찾을 수 없습니다</h1>\n    <p>주소가 바뀌었거나 없는 페이지입니다.</p>\n    <p><a class="btn primary" href="${esc(url)}">문제 풀러 가기</a></p>`});
   out["manifest.webmanifest"] = JSON.stringify({
     name, short_name: name, description: "투자자산운용사 과목별 문제와 해설, 실전 100문항 모의고사", lang: "ko",
-    start_url: "./", scope: "./", display: "standalone", background_color: "#f6f7f9", theme_color: "#2557d6",
+    start_url: "./", scope: "./", display: "standalone", background_color: "#eef1f5", theme_color: "#15325b",
     icons: [{src:"img/icon-192.png", sizes:"192x192", type:"image/png"}, {src:"img/icon-512.png", sizes:"512x512", type:"image/png"}, {src:"img/icon.svg", sizes:"any", type:"image/svg+xml"}]
   }, null, 2) + "\n";
   const qSitemap = fs.existsSync(path.join(ROOT, "q", "sitemap.xml"));
