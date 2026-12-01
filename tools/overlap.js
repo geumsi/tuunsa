@@ -5,6 +5,7 @@
 //   --json  {area, sources, grams, hits:[{id, field, file, text}]} 한 덩어리로 출력한다
 //   원문 폴더 아래 .txt 파일을 모두(하위 폴더 포함) 읽는다. data 폴더 기본값은 이 저장소의 data/
 //   출력: 한 줄에 "문제id, 필드, 원문파일, 겹친 글자". 겹침이 하나라도 있으면 종료 코드 1
+//   원문 폴더가 저장소 안이면(tests/fixtures/ 제외) 대조하지 않고 종료 코드 2
 // 비교 방법
 //   - 공백과 구두점을 지우고 영문은 소문자로 바꾼 뒤 15자 n-gram을 비교한다(원문 n-gram 집합 하나, 데이터는 한 번 훑기)
 //   - 겹친 n-gram이 이어지면 한 구간으로 묶고, 화면에는 데이터 쪽 원래 글을 보여 준다
@@ -169,6 +170,16 @@ function run(srcDir, dataDir, opt){
   return {hits, sources: files.length, grams: set.size};
 }
 
+// 원문은 저장소 밖에만 둔다(공개 저장소에 교안 원문이 커밋되지 않게). 저장소 안 경로면 안내 문구를, 밖이면 null을 돌려준다.
+// 심볼릭 링크를 따라간 실제 경로로 본다. 테스트 픽스처(tests/fixtures/, 직접 쓴 합성 문장)만 예외
+function repoPathError(src){
+  let real;
+  try{ real = fs.realpathSync(src); }catch(e){ return null; }   // 없는 경로는 run()이 알린다
+  const root = fs.realpathSync(ROOT), under = (d, p) => p === d || p.startsWith(d + path.sep);
+  if(!under(root, real) || under(path.join(root, "tests", "fixtures"), real)) return null;
+  return `원문 폴더가 저장소 안에 있습니다: ${real}\n원문(교안·문제집 txt)은 저장소 밖(예: 작업용 scratchpad)으로 옮겨서 그 경로를 주세요. 저장소 안에 두면 커밋될 수 있습니다.`;
+}
+
 // 인자: 자리 인자 2개(원문 폴더, data 폴더)와 --area 영역id, --json
 function parseArgs(argv){
   const o = {pos:[], area:null, json:false};
@@ -186,6 +197,8 @@ function main(){
   try{ o = parseArgs(process.argv.slice(2)); }catch(e){ console.error(e.message); process.exit(2); }
   const [src, data] = o.pos;
   if(!src){ console.error("사용: node tools/overlap.js <원문 txt 폴더> [data 폴더] [--area 영역id] [--json]"); process.exit(2); }
+  const bad = repoPathError(path.resolve(src));
+  if(bad){ console.error(bad); process.exit(2); }
   const t0 = Date.now();
   let r;
   try{ r = run(path.resolve(src), data && path.resolve(data), {area:o.area}); }catch(e){ console.error(e.message); process.exit(2); }
@@ -197,5 +210,5 @@ function main(){
   process.exit(r.hits.length ? 1 : 0);
 }
 
-module.exports = {run, normalize, findIn, indexSources, makeMasker, fieldsOf, parseArgs, STEMS, EXEMPT, exempt, N, MIN_KO};
+module.exports = {run, repoPathError, normalize, findIn, indexSources, makeMasker, fieldsOf, parseArgs, STEMS, EXEMPT, exempt, N, MIN_KO};
 if(require.main === module) main();

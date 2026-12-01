@@ -152,3 +152,18 @@ test("법령 명칭(EXEMPT)만 겹치면 0건, 명칭 뒤나 앞에 문장이 �
   ["자본시장과 금융투자업에 관한 법률 시행령", "조세특례제한법 시행령", "금융투자업규정", "부동산 거래신고 등에 관한 법률", "농어촌 구조개선 특별조치법"].forEach(t => assert.ok(exempt(t), t));
   assert.ok(!exempt("증권거래세는 주권을 유상으로 양도할 때 부과한다"));
 });
+test("원문 폴더가 저장소 안이면 종료 코드 2와 안내, 심볼릭 링크도 실제 경로로 본다, 테스트 픽스처는 예외", () => {
+  const os = require("os"), fs = require("fs"), {repoPathError} = require("../tools/overlap.js");
+  const inRepo = spawnSync(process.execPath, [CLI, path.join(__dirname, "..", "data")], {encoding:"utf8"});
+  assert.strictEqual(inRepo.status, 2);
+  assert.match(inRepo.stderr, /저장소 안에 있습니다/);
+  assert.strictEqual(inRepo.stdout, "", "대조 결과를 내지 않음");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "overlap-")), link = path.join(tmp, "src");
+  try{
+    fs.symlinkSync(path.join(__dirname, ".."), link);
+    assert.match(repoPathError(link), /저장소 안/);
+    assert.strictEqual(repoPathError(tmp), null, "저장소 밖은 통과");
+  }finally{ if(fs.existsSync(link)) fs.unlinkSync(link); fs.rmdirSync(tmp); }   // 링크만 지운다(대상인 저장소는 건드리지 않음)
+  assert.strictEqual(repoPathError(path.join(FX, "src")), null);
+  assert.strictEqual(repoPathError(path.join(tmp, "없는 폴더")), null, "없는 경로는 run()이 알린다");
+});

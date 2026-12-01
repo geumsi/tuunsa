@@ -3,3 +3,12 @@ data/_source.md
 node_modules/
 .gstack/
 docs/
+
+# 원문(교안·문제집 OCR)은 저장소 밖에만 둔다(보안 3차 L2). tools/overlap.js 도 저장소 안 원문 경로를 거부한다
+*.ocr.txt
+src/
+ocr/
+kb/
+scratchpad/
+!tests/fixtures/overlap/src/
+
