@@ -1,0 +1,66 @@
+// 원문 대조(tools/overlap.js): 15자 이상 같은 구간 검출, 공백·구두점 무시, 용어집·그림 제목·법령 표기 제외, 종료 코드
+// 원문은 저장소 밖에 있으므로 tests/fixtures/overlap 의 작은 샘플로 확인한다.
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert");
+const path = require("path");
+const {spawnSync} = require("child_process");
+const {run, findIn, indexSources, makeMasker, normalize, fieldsOf} = require("../tools/overlap.js");
+
+const FX = path.join(__dirname, "fixtures", "overlap");
+const CLI = path.join(__dirname, "..", "tools", "overlap.js");
+
+test("검출: 해설·보기별 해설 칸·계산기 키 순서에서 원문과 15자 이상 같은 구간(공백·구두점 무시, 하위 폴더 포함)", () => {
+  const r = run(path.join(FX, "src"), path.join(FX, "data"));
+  const rows = r.hits.map(h => `${h.id}|${h.field}|${h.file}`);
+  assert.deepStrictEqual(rows, [
+    "s1_tax_001|explain|교안A.txt",
+    "s1_tax_001|choiceNotes[1].theory|" + path.join("sub", "기출B.txt"),
+    "s1_tax_c01|calc.steps[0]|" + path.join("sub", "기출B.txt")
+  ]);
+  assert.strictEqual(r.hits[0].text, "증권거래세는, 주권을 유상으로 양도할 때 그 양도가액에 대하여 부과하는 국세", "이어진 구간은 한 건, 데이터 쪽 원래 글로 보여 준다");
+});
+test("14자 겹침은 잡지 않는다", () => {
+  assert.strictEqual(normalize("짧은 겹침은 열네 글자 예시문장들").t.length, 14);
+  const r = run(path.join(FX, "src"), path.join(FX, "data"));
+  assert.ok(!r.hits.some(h => h.field === "q"));
+});
+test("제외: 용어집 full·ko, 그림 제목, 법령 표기. 제외 목록이 없으면 같은 글이 잡힌다", () => {
+  const src = require("fs").readFileSync(path.join(FX, "src", "교안A.txt"), "utf8");
+  const set = indexSources([src]);
+  const texts = ["Value at Risk의 줄임말로 최대예상손실을", "채권가격과 수익률의 볼록한 관계 그림", "자본시장법 제9조 제5항에 따른 전문투자자"];
+  const none = makeMasker([]), noLawHit = t => findIn(t, set, none, ["a"]).length;
+  assert.deepStrictEqual(texts.slice(0, 2).map(noLawHit), [1, 1], "제외 목록이 없으면 검출");
+  const full = makeMasker(["Value at Risk", "최대예상손실", "채권가격과 수익률의 볼록한 관계 그림"]);
+  assert.deepStrictEqual(texts.map(t => findIn(t, set, full, ["a"]).length), [0, 0, 0]);
+  const r = run(path.join(FX, "src"), path.join(FX, "data"));
+  assert.ok(!r.hits.some(h => h.id === "s1_tax_ox001"), "픽스처 data의 용어집·그림 파일로 제외");
+});
+test("법령 표기 제외는 조문 부분만 끊는다(법령명 뒤 긴 문장은 그대로 검사)", () => {
+  const set = indexSources(["자본시장법 제9조에 따라 투자자는 설명서를 반드시 교부받아야 하며 확인서에 서명한다"]);
+  const m = makeMasker([]);
+  assert.strictEqual(findIn("자본시장법 제9조 투자자는 설명서를 반드시 교부받아야 하며", set, m, ["a"]).length, 1);
+  assert.strictEqual(findIn("자본시장법 제9조에 따라 투자자는", set, m, ["a"]).length, 0);
+});
+test("검사 필드: q, choices, explain, memo, practice, concept, choiceNotes 칸, calc 칸, case", () => {
+  const f = fieldsOf({id:"x", q:"q", choices:["a", "b"], explain:"e", memo:["m"], practice:"p", concept:"c", vars:{x:"변수"}, ref:"단원",
+    choiceNotes:[{term:"t", theory:"h", practice:""}], calc:{formula:"f", steps:["s"], sci:"k", tip:"i"}, case:{type:"real", title:"ct", text:"cx", src:"https://x"}}).map(x => x[0]);
+  assert.deepStrictEqual(f, ["q", "choices[0]", "choices[1]", "explain", "memo[0]", "practice", "concept",
+    "choiceNotes[0].term", "choiceNotes[0].theory", "choiceNotes[0].practice", "calc.formula", "calc.steps[0]", "calc.sci", "calc.tip", "case.title", "case.text"]);
+});
+test("CLI: 겹침이 있으면 종료 코드 1과 '문제id, 필드, 원문파일, 겹친 글자', 없으면 0", () => {
+  const bad = spawnSync(process.execPath, [CLI, path.join(FX, "src"), path.join(FX, "data")], {encoding:"utf8"});
+  assert.strictEqual(bad.status, 1);
+  assert.ok(bad.stdout.includes('s1_tax_001, explain, 교안A.txt, "증권거래세는,'));
+  assert.match(bad.stdout, /겹침 3건/);
+  const ok = spawnSync(process.execPath, [CLI, path.join(FX, "src-clean"), path.join(FX, "data")], {encoding:"utf8"});
+  assert.strictEqual(ok.status, 0, ok.stdout);
+  assert.strictEqual(spawnSync(process.execPath, [CLI], {encoding:"utf8"}).status, 2, "인자가 없으면 사용법");
+});
+test("성능: 원문 20만 자와 데이터 20만 자를 1초 안에(15자 n-gram 집합, 한 번 훑기)", () => {
+  let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const w = n => Array.from({length:n}, (_, i) => String.fromCharCode(0xAC00 + Math.floor(rnd() * 400)) + (i % 7 === 6 ? " " : "")).join("");
+  const t0 = Date.now(), set = indexSources([w(200000)]), m = makeMasker([]);
+  for(let i = 0; i < 1000; i++) findIn(w(200), set, m, ["a"]);
+  assert.ok(Date.now() - t0 < 1000, `${Date.now() - t0}ms`);
+});
