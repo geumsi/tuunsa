@@ -147,3 +147,7 @@ test("공식 범례에 용어집 약어도 넣는다(ko만, byArea 규칙, vars 
   assert.deepStrictEqual(R.makeVars({F:"x"}, GL, "s2_risk").keys, ["F"], "용어집 풀이에서 뺄 키는 vars 키만");
   assert.strictEqual(R.makeVars(null, GL, "s2_risk").section().line("EL은 평균 손실"), "", "연산자 없는 줄은 그대로");
 });
+test("개념 상자 제목: 기본(앱)은 h3, 정적 페이지는 h2", () => {
+  assert.ok(R.conceptHtml({concept:"x"}, {}, null).includes("<h3>개념</h3>"));
+  assert.ok(R.conceptHtml({concept:"x"}, {}, null, "h2").includes("<h2>개념</h2>"));
+});

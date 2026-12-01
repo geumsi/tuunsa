@@ -144,9 +144,10 @@ function figHtml(ids, FIG){
     return `<figure class="figbox"><div class="fig-svg"${title ? ` role="img" aria-label="${esc(title)}"` : ""}>${svg}</div>${title || cap ? `<figcaption>${title ? `<b>${esc(title)}</b> ` : ""}${esc(cap)}</figcaption>` : ""}</figure>`;
   }).join("");
 }
-// 해설 맨 앞: 개념 상자, 그 아래 그림
-function conceptHtml(q, FIG, gloss){
-  const c = typeof q.concept === "string" && q.concept.trim() ? `<div class="concept"><h3>개념</h3>${rich(q.concept, gloss)}</div>` : "";
+// 해설 맨 앞: 개념 상자, 그 아래 그림. h: 상자 제목 태그(앱은 h3, 정적 페이지는 제목 단계를 맞추려고 h2)
+function conceptHtml(q, FIG, gloss, h){
+  const t = h === "h2" ? "h2" : "h3";
+  const c = typeof q.concept === "string" && q.concept.trim() ? `<div class="concept"><${t}>개념</${t}>${rich(q.concept, gloss)}</div>` : "";
   return c + figHtml(q.fig, FIG);
 }
 const api = {esc, rich, makeVars, NOVARS, makeGloss, sanitizeSvg, figHtml, conceptHtml, NOGLOSS};

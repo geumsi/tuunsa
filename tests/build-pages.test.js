@@ -120,7 +120,7 @@ test("정적 페이지 해설에도 개념·그림·용어집 풀이가 앱과 �
   const extras = {FIGURES:{f1:{title:"그림1", svg:'<svg onload="x()"><path/></svg>', caption:"설명"}}, GLOSSARY:{VaR:{full:"Value at Risk"}}};
   const f = build(area([q]), cfg, opt(), extras)["s1_tax/009.html"];
   const d = f.slice(f.indexOf("<details>"), f.indexOf("</details>"));
-  assert.ok(d.indexOf('class="concept"') < d.indexOf("<figure") && d.indexOf("<figure") < d.indexOf("<h3>해설</h3>"));
+  assert.ok(d.indexOf('class="concept"') < d.indexOf("<figure") && d.indexOf("<figure") < d.indexOf("<h2>해설</h2>"));
   assert.ok(d.includes('<div class="fx">a = b</div>') && !/onload/.test(f));
   assert.strictEqual((f.match(/class="gloss"/g) || []).length, 1, "해설 영역에서 한 번만, h1(문제)에는 없음");
   assert.ok(f.includes("<h1>VaR 문제</h1>"));
@@ -138,11 +138,11 @@ test("정적 페이지: s3_deriv_008 해설 공식 줄 아래 F, S, r, d, t 풀�
   const areas = loadData(), a = areas.find(x => x.id === "s3_deriv");
   const q = Object.assign({}, a.questions.find(x => x.id === "s3_deriv_008"), {vars:{F:"선물 이론가격", S:"현물가격", r:"무위험이자율", d:"배당수익률", t:"잔존기간(연)"}});
   const f = build([Object.assign({}, a, {questions:[q]})], cfg, opt(), {})["s3_deriv/008.html"];
-  const ex = f.slice(f.indexOf("<h3>해설</h3>"));
+  const ex = f.slice(f.indexOf("<h2>해설</h2>"));
   const m = ex.match(/× t<div class="vleg">([^<]*)<\/div>/);
   assert.ok(m);
   ["F: ", "S: ", "r: ", "d: ", "t: "].forEach(x => assert.ok(m[1].includes(x), x));
-  assert.ok(!f.slice(f.indexOf('class="concept"'), f.indexOf("<h3>해설</h3>")).includes("vleg"));
+  assert.ok(!f.slice(f.indexOf('class="concept"'), f.indexOf("<h2>해설</h2>")).includes("vleg"));
   assert.ok(!f.slice(0, f.indexOf("<details>")).includes("vleg"), "문제·보기에는 없음");
 });
 test("정적 페이지 용어집 풀이는 화면 순서(개념 먼저)로 처음 나온 곳에 붙는다", () => {
@@ -158,4 +158,17 @@ test("정적 페이지(실제 데이터·용어집): EL 공식과 DSCR 공식 �
   const m = el.match(/예상손실\(EL\) = EAD × PD × LGD<div class="vleg">([^<]*)<\/div>/);
   assert.ok(m && ["EL: 예상손실", "EAD: ", "PD: 부도확률", "LGD: "].every(x => m[1].includes(x)), m && m[1]);
   assert.ok(/DSCR = 순운용소득 \/ 부채상환액<div class="vleg">DSCR: [^<]+<\/div>/.test(ds));
+});
+
+// 접근성: 제목 단계를 건너뛰지 않는다(h1 문제 → h2 해설 섹션 → h3 계산기 소제목, h2 같은 영역 다른 문제)
+const levels = html => (html.match(/<h[1-6][\s>]/g) || []).map(t => +t[2]);
+test("정적 문제 페이지: h1 다음 h2, 제목 단계 건너뜀 없음", () => {
+  const files = build(loadData(), loadConfig(), opt(), require("../tools/lib.js").loadExtras());
+  const pages = Object.keys(files).filter(f => f.endsWith(".html"));
+  const bad = pages.filter(f => { const L = levels(files[f]); return L[0] !== 1 || L.some((l, i) => i && l > L[i - 1] + 1); });
+  assert.deepStrictEqual(bad, []);
+  const L = levels(files["s3_bond/c01.html"]);
+  assert.deepStrictEqual(L.slice(0, 2), [1, 2], "h1 다음 h2");
+  assert.ok(L.includes(3), "계산기 꿀팁 소제목은 h3");
+  assert.ok(!files["s3_bond/c01.html"].includes("<h4"));
 });
