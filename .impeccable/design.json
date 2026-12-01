@@ -1,0 +1,536 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T10:19:33Z",
+  "title": "Design System: 금시초문 · 투운사 모의고사",
+  "extensions": {
+    "colorMeta": {
+      "report-navy": {
+        "role": "primary",
+        "displayName": "Report Navy",
+        "canonical": "#15325b",
+        "oklch": "oklch(31.9% 0.081 257.5)",
+        "tonalRamp": [
+          "#070b12",
+          "#15243b",
+          "#284063",
+          "#405f8a",
+          "#5f7fad",
+          "#82a0cc",
+          "#afc6e6",
+          "#e7effa"
+        ]
+      },
+      "bar-ink": {
+        "role": "neutral",
+        "displayName": "Bar Ink",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#404040",
+          "#5d5d5d",
+          "#7d7d7d",
+          "#9e9e9e",
+          "#c4c4c4",
+          "#eeeeee"
+        ]
+      },
+      "bar-mute": {
+        "role": "neutral",
+        "displayName": "Bar Mute",
+        "canonical": "#c3cede",
+        "oklch": "oklch(84.8% 0.025 257.7)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#20242b",
+          "#39404b",
+          "#555e6c",
+          "#747e8d",
+          "#969fad",
+          "#bec5cf",
+          "#eceff2"
+        ]
+      },
+      "paper-gray": {
+        "role": "neutral",
+        "displayName": "Paper Gray",
+        "canonical": "#eef1f5",
+        "oklch": "oklch(95.7% 0.006 255.5)",
+        "tonalRamp": [
+          "#090b0e",
+          "#222427",
+          "#3e4043",
+          "#5b5e61",
+          "#7b7d81",
+          "#9c9fa2",
+          "#c1c4c8",
+          "#eceff3"
+        ]
+      },
+      "paper-white": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "#ffffff",
+        "oklch": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#404040",
+          "#5d5d5d",
+          "#7d7d7d",
+          "#9e9e9e",
+          "#c4c4c4",
+          "#eeeeee"
+        ]
+      },
+      "paper-tint": {
+        "role": "neutral",
+        "displayName": "Paper Tint",
+        "canonical": "#f4f6f9",
+        "oklch": "oklch(97.2% 0.005 258.3)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#232426",
+          "#3e4042",
+          "#5c5e60",
+          "#7c7d80",
+          "#9d9ea1",
+          "#c2c4c7",
+          "#edeff1"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1b2330",
+        "oklch": "oklch(25.5% 0.027 260.0)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#20242c",
+          "#39404c",
+          "#555e6d",
+          "#747e8e",
+          "#969fae",
+          "#bec5d0",
+          "#eceff2"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "#566170",
+        "oklch": "oklch(48.9% 0.028 256.2)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#1f242c",
+          "#38404c",
+          "#545f6d",
+          "#737e8e",
+          "#959fae",
+          "#bdc5d0",
+          "#eceff2"
+        ]
+      },
+      "rule-line": {
+        "role": "neutral",
+        "displayName": "Rule Line",
+        "canonical": "#d5dbe4",
+        "oklch": "oklch(88.9% 0.014 258.3)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#222428",
+          "#3c4046",
+          "#595e65",
+          "#787e86",
+          "#9a9fa6",
+          "#c1c4ca",
+          "#edeef0"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Rule Strong",
+        "canonical": "#8792a2",
+        "oklch": "oklch(65.6% 0.027 257.7)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#1f242c",
+          "#38404c",
+          "#545e6d",
+          "#737e8e",
+          "#959fae",
+          "#bdc5d0",
+          "#eceff2"
+        ]
+      },
+      "navy-tint": {
+        "role": "primary",
+        "displayName": "Navy Tint",
+        "canonical": "#e7edf5",
+        "oklch": "oklch(94.4% 0.013 255.5)",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#222428",
+          "#3c4045",
+          "#595e65",
+          "#787e85",
+          "#9a9fa5",
+          "#c1c4c9",
+          "#edeef0"
+        ]
+      },
+      "action-orange": {
+        "role": "secondary",
+        "displayName": "Action Orange",
+        "canonical": "#e8822a",
+        "oklch": "oklch(70.5% 0.157 55.9)",
+        "tonalRamp": [
+          "#150701",
+          "#431200",
+          "#702400",
+          "#9b3e00",
+          "#c05e00",
+          "#df853e",
+          "#f7b384",
+          "#ffe9da"
+        ]
+      },
+      "action-orange-deep": {
+        "role": "secondary",
+        "displayName": "Action Orange Deep",
+        "canonical": "#d97621",
+        "oklch": "oklch(66.5% 0.153 55.0)",
+        "tonalRamp": [
+          "#150701",
+          "#421300",
+          "#6f2400",
+          "#9a3e00",
+          "#bf5f00",
+          "#de8543",
+          "#f6b386",
+          "#ffe9db"
+        ]
+      },
+      "action-ink": {
+        "role": "secondary",
+        "displayName": "Action Ink",
+        "canonical": "#1b1f27",
+        "oklch": "oklch(23.9% 0.017 264.2)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#222429",
+          "#3c4047",
+          "#595e67",
+          "#787d87",
+          "#9a9fa8",
+          "#c1c4cb",
+          "#edeef1"
+        ]
+      },
+      "correct-green": {
+        "role": "tertiary",
+        "displayName": "Correct Green",
+        "canonical": "#1a7f45",
+        "oklch": "oklch(52.7% 0.127 152.5)",
+        "tonalRamp": [
+          "#030e06",
+          "#002e11",
+          "#004f21",
+          "#037139",
+          "#359257",
+          "#63b37c",
+          "#9cd4ab",
+          "#e2f4e6"
+        ]
+      },
+      "correct-tint": {
+        "role": "tertiary",
+        "displayName": "Correct Tint",
+        "canonical": "#e5f3ea",
+        "oklch": "oklch(95.1% 0.019 157.9)",
+        "tonalRamp": [
+          "#0a0c0a",
+          "#202622",
+          "#39423c",
+          "#55615a",
+          "#748179",
+          "#96a29a",
+          "#bec7c1",
+          "#ecefed"
+        ]
+      },
+      "wrong-red": {
+        "role": "tertiary",
+        "displayName": "Wrong Red",
+        "canonical": "#c62828",
+        "oklch": "oklch(53.9% 0.194 26.7)",
+        "tonalRamp": [
+          "#190403",
+          "#4d0001",
+          "#810001",
+          "#b00e17",
+          "#d83d39",
+          "#f76c62",
+          "#ffa499",
+          "#ffe5e0"
+        ]
+      },
+      "wrong-tint": {
+        "role": "tertiary",
+        "displayName": "Wrong Tint",
+        "canonical": "#fbeaea",
+        "oklch": "oklch(95.1% 0.019 17.5)",
+        "tonalRamp": [
+          "#0d0a0a",
+          "#292222",
+          "#483d3d",
+          "#685a5a",
+          "#887979",
+          "#a89b9b",
+          "#ccc1c1",
+          "#f1eded"
+        ]
+      },
+      "caution-amber": {
+        "role": "tertiary",
+        "displayName": "Caution Amber",
+        "canonical": "#8a5a00",
+        "oklch": "oklch(50.8% 0.108 73.3)",
+        "tonalRamp": [
+          "#110a03",
+          "#361e00",
+          "#5c3600",
+          "#815200",
+          "#a37229",
+          "#c39558",
+          "#e0be93",
+          "#f8edde"
+        ]
+      },
+      "caution-tint": {
+        "role": "tertiary",
+        "displayName": "Caution Tint",
+        "canonical": "#f8f1e3",
+        "oklch": "oklch(96.0% 0.020 84.6)",
+        "tonalRamp": [
+          "#0c0b09",
+          "#27241e",
+          "#443f36",
+          "#635d51",
+          "#837d70",
+          "#a49e92",
+          "#c8c4bb",
+          "#f0eeeb"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "지표 띠 세 숫자(900px 이상 2.25rem). 결과 점수 3rem이 유일한 예외."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "첫 방문 소개 제목, 법률 페이지 h1."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "기본 h2. 과목 머리줄·카드 제목은 1rem."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "본문·보기·버튼 글자. 해설은 1.75 줄간격."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "배지, 태그, 표 머리, 지표 라벨, 델타. 대문자·자간 벌림 없음."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "개념 상자 공식 줄과 kbd 키에만."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "badge-settle",
+        "value": "badge-in .5s cubic-bezier(.16,1,.3,1)",
+        "purpose": "상태 배지가 바뀔 때 1.25배에서 제자리로 한 번 줄어든다."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation:none; transition:none",
+        "purpose": "prefers-reduced-motion에서 모든 애니메이션과 전환을 끈다. 버튼·보기에는 원래 transition이 없다."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tiny",
+        "value": "340px"
+      },
+      {
+        "name": "narrow",
+        "value": "360px"
+      },
+      {
+        "name": "phone",
+        "value": "480px"
+      },
+      {
+        "name": "card",
+        "value": "600px"
+      },
+      {
+        "name": "columns",
+        "value": "640px"
+      },
+      {
+        "name": "desktop",
+        "value": "900px"
+      },
+      {
+        "name": "short-height",
+        "value": "500px (max-height)"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "한 화면 하나뿐인 1차 행동(이어서 풀기, 모의고사 시작, 다음 문제). 주황 면에 거의 검정 글자.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">이어서 풀기</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 16px;border-radius:var(--r,6px);border:1px solid var(--line-strong,#8792a2);background:var(--surface,#ffffff);color:var(--ink,#1b2330);font:700 .9375rem/1.35 var(--font,system-ui,sans-serif);cursor:pointer} .ds-btn-primary{background:var(--act,#e8822a);border-color:var(--act,#e8822a);color:var(--act-ink,#1b1f27)} .ds-btn-primary:hover{background:var(--act-hover,#d97621);border-color:var(--act-hover,#d97621)} .ds-btn:focus-visible{outline:2px solid var(--accent,#15325b);outline-offset:2px} .ds-btn:disabled{opacity:.45;cursor:default}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "흰 면에 강한 괘선 1px의 문서 버튼. hover 시 테두리·글자가 남색.",
+      "html": "<button class=\"ds-btn-secondary\">결과 보기</button>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:8px 16px;border-radius:var(--r,6px);border:1px solid var(--line-strong,#8792a2);background:var(--surface,#ffffff);color:var(--ink,#1b2330);font:700 .9375rem/1.35 var(--font,system-ui,sans-serif);cursor:pointer} .ds-btn-secondary:hover{border-color:var(--accent,#15325b);color:var(--accent,#15325b)} .ds-btn-secondary:focus-visible{outline:2px solid var(--accent,#15325b);outline-offset:2px}"
+    },
+    {
+      "name": "Status Badges",
+      "kind": "chip",
+      "refersTo": "badge-next",
+      "description": "영역 행과 문제 화면 상단의 다섯 상태. 색과 글자를 항상 함께 쓴다.",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-badge ds-b-next\">이어서</span><span class=\"ds-badge ds-b-weak\">약점</span><span class=\"ds-badge ds-b-done\">완료</span><span class=\"ds-badge ds-b-on\">진행</span><span class=\"ds-badge ds-b-no\">미시작</span></div>",
+      "css": ".ds-badges{display:flex;flex-wrap:wrap;gap:8px;font-family:var(--font,system-ui,sans-serif)} .ds-badge{display:inline-flex;align-items:center;justify-content:center;min-width:52px;height:24px;padding:0 8px;border-radius:var(--r-xs,4px);border:1px solid;font-size:.75rem;font-weight:700;line-height:1;white-space:nowrap} .ds-b-next{background:var(--act,#e8822a);border-color:var(--act,#e8822a);color:var(--act-ink,#1b1f27)} .ds-b-weak{background:var(--surface,#ffffff);border-color:var(--bad,#c62828);color:var(--bad,#c62828)} .ds-b-done{background:var(--good,#1a7f45);border-color:var(--good,#1a7f45);color:var(--on-good,#ffffff)} .ds-b-on{background:var(--surface,#ffffff);border-color:var(--line-strong,#8792a2);color:var(--ink,#1b2330)} .ds-b-no{background:var(--surface2,#f4f6f9);border-color:var(--line,#d5dbe4);color:var(--muted,#566170)}"
+    },
+    {
+      "name": "Shortcut Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "바로가기 목록(계산 문제, 공식, OX 퀴즈). 선택 상태 없음.",
+      "html": "<a class=\"ds-chip\" href=\"#\">OX 퀴즈</a>",
+      "css": ".ds-chip{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:var(--r,6px);border:1px solid var(--line,#d5dbe4);background:var(--surface,#ffffff);color:var(--ink,#1b2330);font:600 .8125rem/1.3 var(--font,system-ui,sans-serif);text-decoration:none} .ds-chip:hover{border-color:var(--accent,#15325b);color:var(--accent,#15325b)} .ds-chip:focus-visible{outline:2px solid var(--accent,#15325b);outline-offset:2px}"
+    },
+    {
+      "name": "Category Tag",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "문제 화면 상단 영역명·계산·OX 분류.",
+      "html": "<span class=\"ds-tag\">채권투자운용</span>",
+      "css": ".ds-tag{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:var(--r-xs,4px);border:1px solid var(--line,#d5dbe4);background:var(--surface2,#f4f6f9);color:var(--ink,#1b2330);font:600 .75rem/1.3 var(--font,system-ui,sans-serif)}"
+    },
+    {
+      "name": "Choice",
+      "kind": "input",
+      "refersTo": "choice",
+      "description": "4지선다 보기. 번호 칩, hover 남색 틴트, 정오는 상태색 테두리·틴트와 정답/내 선택 표식.",
+      "html": "<div class=\"ds-choices\"><button class=\"ds-choice\"><span class=\"ds-n\">1</span><span>듀레이션이 길수록 금리 민감도가 크다</span></button><button class=\"ds-choice ds-correct\"><span class=\"ds-n\">2</span><span>볼록성은 항상 양수다</span><span class=\"ds-cm\">정답</span></button><button class=\"ds-choice ds-wrong\"><span class=\"ds-n\">3</span><span>만기수익률은 쿠폰금리와 같다</span><span class=\"ds-cm\">내 선택</span></button></div>",
+      "css": ".ds-choices{display:grid;gap:8px;font-family:var(--font,system-ui,sans-serif)} .ds-choice{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:14px 16px;min-height:56px;border-radius:var(--r,6px);border:1px solid var(--line-strong,#8792a2);background:var(--surface,#ffffff);color:var(--ink,#1b2330);font:400 .9375rem/1.55 inherit;cursor:pointer} .ds-choice:hover{border-color:var(--accent,#15325b);background:var(--accent-soft,#e7edf5)} .ds-choice:focus-visible{outline:2px solid var(--accent,#15325b);outline-offset:2px} .ds-n{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:var(--r-xs,4px);border:1px solid var(--line,#d5dbe4);background:var(--surface2,#f4f6f9);font-size:.8125rem;font-weight:700} .ds-choice>span:nth-child(2){flex:1} .ds-cm{flex:none;align-self:center;padding:2px 6px;border-radius:var(--r-xs,4px);border:1px solid currentColor;font-size:.75rem;font-weight:700;line-height:1.3} .ds-correct{border-color:var(--good,#1a7f45);background:var(--good-soft,#e5f3ea)} .ds-correct .ds-n{background:var(--good,#1a7f45);border-color:var(--good,#1a7f45);color:var(--on-good,#ffffff)} .ds-correct .ds-cm{color:var(--good,#1a7f45)} .ds-wrong{border-color:var(--bad,#c62828);background:var(--bad-soft,#fbeaea)} .ds-wrong .ds-n{background:var(--bad,#c62828);border-color:var(--bad,#c62828);color:var(--on-bad,#ffffff)} .ds-wrong .ds-cm{color:var(--bad,#c62828)}"
+    },
+    {
+      "name": "Verdict Strip",
+      "kind": "custom",
+      "refersTo": "verdict-good",
+      "description": "판정 도장 대신 상태색 한 줄. 32px 표식, 판정 글자, 오른쪽 끝 정답 번호.",
+      "html": "<div class=\"ds-verdict ds-good\"><span class=\"ds-mark\">○</span><span class=\"ds-vt\">정답입니다</span><span class=\"ds-ans\">정답 2번</span></div><div class=\"ds-verdict ds-bad\"><span class=\"ds-mark\">×</span><span class=\"ds-vt\">틀렸습니다</span><span class=\"ds-ans\">정답 2번</span></div>",
+      "css": ".ds-verdict{display:flex;align-items:center;gap:12px;margin:0 0 8px;padding:12px 16px;border-radius:var(--r,6px);border:1px solid;font:700 1rem/1.4 var(--font,system-ui,sans-serif)} .ds-good{border-color:var(--good,#1a7f45);background:var(--good-soft,#e5f3ea);color:var(--good,#1a7f45)} .ds-bad{border-color:var(--bad,#c62828);background:var(--bad-soft,#fbeaea);color:var(--bad,#c62828)} .ds-mark{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:var(--r-xs,4px);font-size:1.125rem;font-weight:800;line-height:1} .ds-good .ds-mark{background:var(--good,#1a7f45);color:var(--on-good,#ffffff)} .ds-bad .ds-mark{background:var(--bad,#c62828);color:var(--on-bad,#ffffff)} .ds-vt{font-size:1.0625rem} .ds-ans{margin-left:auto;font-weight:600;font-size:.875rem;color:var(--ink,#1b2330)}"
+    },
+    {
+      "name": "KPI Band",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "지표 띠. 라벨·큰 남색 숫자·어제 대비 델타·7일 추세선. 900px 미만에서는 델타가 숫자 아래 제 줄로 내려간다.",
+      "html": "<div class=\"ds-kpi\"><div class=\"ds-kpi-cell\"><p class=\"ds-kpi-l\">정답률</p><p class=\"ds-kpi-n\"><b>72</b><small>%</small><span class=\"ds-delta ds-better\">+4%p</span></p><svg class=\"ds-spark\" viewBox=\"0 0 120 24\" width=\"120\" height=\"24\"><polyline points=\"0,18 20,16 40,17 60,12 80,10 100,8 120,6\"/></svg></div><div class=\"ds-kpi-cell\"><p class=\"ds-kpi-l\">푼 문제</p><p class=\"ds-kpi-n\"><b>418</b><small>문항</small><span class=\"ds-delta ds-zero\">±0</span></p><svg class=\"ds-spark\" viewBox=\"0 0 120 24\" width=\"120\" height=\"24\"><polyline points=\"0,14 20,14 40,12 60,12 80,11 100,11 120,11\"/></svg></div><div class=\"ds-kpi-cell\"><p class=\"ds-kpi-l\">약점 영역</p><p class=\"ds-kpi-n\"><b>3</b><small>개</small><span class=\"ds-delta ds-worse\">+1</span></p><svg class=\"ds-spark\" viewBox=\"0 0 120 24\" width=\"120\" height=\"24\"><polyline points=\"0,16 20,16 40,14 60,14 80,12 100,12 120,10\"/></svg></div></div>",
+      "css": ".ds-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:16px;background:var(--surface,#ffffff);border-bottom:1px solid var(--line,#d5dbe4);font-family:var(--font,system-ui,sans-serif);font-variant-numeric:tabular-nums} .ds-kpi-cell{min-width:0;padding:0 12px;border-left:1px solid var(--line,#d5dbe4)} .ds-kpi-cell:first-child{padding-left:0;border-left:0} .ds-kpi-l{margin:0;font-size:.75rem;font-weight:600;color:var(--muted,#566170)} .ds-kpi-n{margin:0 0 4px;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:4px;color:var(--num,#15325b);white-space:nowrap} .ds-kpi-n b{font-size:1.75rem;font-weight:800;line-height:1.2;letter-spacing:-.02em} .ds-kpi-n small{font-size:.8125rem;font-weight:600;color:var(--muted,#566170)} .ds-delta{flex-basis:100%;font-size:.75rem;font-weight:700;line-height:1.4} .ds-better{color:var(--good,#1a7f45)} .ds-worse{color:var(--bad,#c62828)} .ds-zero{color:var(--muted,#566170);opacity:.6;font-weight:600} .ds-spark{display:block;width:100%;max-width:120px;height:auto;overflow:visible} .ds-spark polyline{fill:none;stroke:var(--accent,#15325b);stroke-width:2;stroke-linejoin:round;stroke-linecap:round} @media (min-width:900px){.ds-kpi-n b{font-size:2.25rem} .ds-delta{flex-basis:auto;margin-left:4px}}"
+    },
+    {
+      "name": "Navigation Bar",
+      "kind": "nav",
+      "refersTo": "nav-tab",
+      "description": "남색 상단 바의 워드마크와 탭 4개. 활성 탭은 흰 글자와 3px 흰 밑선.",
+      "html": "<nav class=\"ds-nav\"><span class=\"ds-brand\"><b>금시초문</b><small>투운사 모의고사</small></span><div class=\"ds-tabs\"><a href=\"#\" class=\"ds-on\" aria-current=\"page\">문제 풀기</a><a href=\"#\">OX 퀴즈</a><a href=\"#\">공식 암기</a><a href=\"#\">계산기 사용법</a></div></nav>",
+      "css": ".ds-nav{display:flex;flex-wrap:wrap;align-items:center;column-gap:24px;padding:0 16px;background:var(--bar,#15325b);color:var(--bar-ink,#ffffff);font-family:var(--font,system-ui,sans-serif)} .ds-brand{display:flex;align-items:baseline;gap:12px;min-height:52px;padding:14px 0;line-height:1.2} .ds-brand b{font-size:1.25rem;font-weight:800;letter-spacing:-.03em} .ds-brand small{font-size:.875rem;font-weight:500;color:var(--bar-mute,#c3cede);padding-left:12px;border-left:1px solid var(--bar-line,rgba(255,255,255,.24))} .ds-tabs{display:flex;align-self:stretch} .ds-tabs a{display:flex;align-items:center;min-height:44px;padding:0 16px;color:var(--bar-mute,#c3cede);font-size:.9375rem;font-weight:600;text-decoration:none;border-top:3px solid transparent;border-bottom:3px solid transparent} .ds-tabs a:hover{color:#ffffff} .ds-tabs a.ds-on{color:#ffffff;border-bottom-color:#ffffff} .ds-tabs a:focus-visible{outline:2px solid #ffffff;outline-offset:-3px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "리서치 리포트 첫 장",
+    "overview": "증권사 리서치 리포트의 첫 장을 매일 받아 보듯, 오늘의 학습 상태를 숫자와 상태 배지로 먼저 읽는 화면이다. 남색 상단 바가 쉘을 소유하고, 그 아래는 흰 작업면과 연회색 보조면 위에 1px 괘선으로 줄을 그은 표·목록·해설이 놓인다. 장식과 그림자는 없다. 정보는 괘선, 틴트, 굵기, 색 세 가지(주황·초록·빨강)의 자리로만 구분한다.\n\n밀도는 리포트 본문이다. 본문 15px, 줄간격 1.6, 8px 그리드. 숫자는 모두 tabular로 정렬되어 열이 맞는다. 글꼴은 시스템 고딕 스택만 쓰고 웹폰트를 내려받지 않는다(정적 사이트, 빌드 없음). 주황은 누를 수 있는 1차 행동과 \"이어서\" 배지에만 쓰이며, 그 희소함이 \"지금 할 일\"을 가리킨다. 정오는 초록·빨강 상태색이 배지와 보기 틴트로 서고, 판정 도장 같은 과장은 없다.",
+    "keyCharacteristics": [
+      "남색(#15325b) 상단 바 + 흰 작업면 + 연회색 바탕의 3층 구조",
+      "1px 괘선과 2px 남색 머리줄로 구분하는 표·목록, 그림자 없음",
+      "주황 1차 행동 버튼 하나, 나머지 버튼은 흰 바탕 1px 테두리",
+      "5가지 상태 배지(이어서·약점·완료·진행·미시작)가 영역 행과 문제 화면 상단에서 이어짐",
+      "시스템 고딕 스택, tabular 숫자, 모서리 6px(작은 배지 4px)"
+    ],
+    "rules": [
+      {
+        "name": "The One Orange Rule",
+        "body": "한 화면에 주황은 1차 행동 버튼과 \"이어서\" 배지뿐이다. 장식·아이콘·링크에 주황을 쓰지 않는다.",
+        "section": "colors"
+      },
+      {
+        "name": "The Color-Plus-Word Rule",
+        "body": "상태는 색과 글자를 함께 쓴다. 배지에는 반드시 글자가 있고, 정오 보기에는 \"정답\"·\"내 선택\" 표식이 붙는다. 색만으로 전달하지 않는다.",
+        "section": "colors"
+      },
+      {
+        "name": "The Navy Owns the Shell Rule",
+        "body": "상단 바와 탭은 다크 모드에서도 남색 그대로다. 작업면만 어두워진다.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "숫자가 들어가는 모든 곳은 tabular-nums다. body에서 한 번 켜고 끄지 않는다.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Kicker Rule",
+        "body": "소제목 위에 작은 대문자 라벨이나 자간 벌린 눈썹 글을 두지 않는다. 섹션 구분은 남색 2px 밑선과 괘선으로 한다.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Paper Rule",
+        "body": "box-shadow를 쓰지 않는다. 떠 보여야 하면 면 색을 한 단계 바꾸거나 괘선을 긋는다.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Ruled-Line Rule",
+        "body": "목록 행·표 행·해설 단락은 1px 연회색 괘선으로 나눈다. 과목 머리줄과 표 머리만 2px 남색 밑선이다.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** 주황은 한 화면에 1차 행동 버튼 하나와 \"이어서\" 배지에만 쓴다.",
+      "**Do** 상태 배지에는 반드시 글자를 넣고, 다섯 상태(이어서·약점·완료·진행·미시작) 밖의 색을 만들지 않는다.",
+      "**Do** 새 면은 바탕 연회색(#eef1f5) → 카드 흰색 → 상자 틴트(#f4f6f9)의 3층 안에서 고르고, 구분은 1px 괘선으로 한다.",
+      "**Do** 모서리는 6px, 작은 배지·칩은 4px. 숫자는 tabular, 누르는 것은 44px 이상.",
+      "**Do** 다크 모드 값은 `--surface`·`--ink` 계열 변수로만 받고, 남색 바는 그대로 둔다. 그림은 currentColor와 `--fg`·`--accent` 변수로 그린다.",
+      "**Do** 새 CSS는 `:root` 변수만 참조한다. 업무모드(`data-work`)는 변수 재정의로만 색을 바꾸므로 하드코딩 색은 깨진다."
+    ],
+    "donts": [
+      "**Don't** box-shadow, 그라디언트 버튼, 왼쪽 색 띠, 한쪽만 두꺼운 테두리를 쓰지 않는다.",
+      "**Don't** 웹폰트를 내려받거나 디스플레이 서체를 추가하지 않는다. 시스템 고딕 스택만.",
+      "**Don't** 주황 위에 흰 글자를 놓지 않는다(AA 미달). 1차 버튼 글자는 action-ink.",
+      "**Don't** 판정 도장·큰 아이콘·이모지로 정오를 표현하지 않는다. 배지·틴트·\"정답/내 선택\" 표식으로 선다.",
+      "**Don't** 소제목 위 눈썹 글(kicker), 대문자 자간 라벨, 알약형 완전 둥근 모서리를 쓰지 않는다.",
+      "**Don't** 지표 띠 밖에서 2.25rem 이상 숫자를 쓰지 않는다. 결과 점수(3rem) 한 곳이 유일한 예외다."
+    ]
+  }
+}
