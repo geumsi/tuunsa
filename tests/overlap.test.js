@@ -57,12 +57,21 @@ test("CLI: 겹침이 있으면 종료 코드 1과 '문제id, 필드, 원문파�
   assert.strictEqual(ok.status, 0, ok.stdout);
   assert.strictEqual(spawnSync(process.execPath, [CLI], {encoding:"utf8"}).status, 2, "인자가 없으면 사용법");
 });
-test("성능: 원문 20만 자와 데이터 20만 자를 1초 안에(15자 n-gram 집합, 한 번 훑기)", () => {
-  let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-  const w = n => Array.from({length:n}, (_, i) => String.fromCharCode(0xAC00 + Math.floor(rnd() * 400)) + (i % 7 === 6 ? " " : "")).join("");
-  const t0 = Date.now(), set = indexSources([w(200000)]), m = makeMasker([]);
-  for(let i = 0; i < 1000; i++) findIn(w(200), set, m, ["a"]);
-  assert.ok(Date.now() - t0 < 1000, `${Date.now() - t0}ms`);
+// 성능: 목적은 O(n) 회귀(n-gram 집합 한 번 훑기가 문항마다 원문을 다시 훑는 식으로 바뀌는 것)를 잡는 것이다.
+// 부하에 흔들리지 않게 절대 시간 대신 크기 대비로 본다. 크기를 8배로 늘리면 선형은 약 8배(측정 7.4배),
+// 문항마다 원문을 다시 훑으면 그보다 커진다(흉내 내 측정 13.6배). 기준 12배, 큰 쪽 절대 상한 5초
+test("성능: 원문·데이터를 8배로 늘려도 시간은 12배 미만(선형), 큰 쪽(원문 80만 자, 데이터 40만 자)도 5초 안", () => {
+  const run = k => {
+    let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const w = n => Array.from({length:n}, (_, i) => String.fromCharCode(0xAC00 + Math.floor(rnd() * 400)) + (i % 7 === 6 ? " " : "")).join("");
+    const t0 = process.hrtime.bigint(), set = indexSources([w(100000 * k)]), m = makeMasker([]);
+    for(let i = 0; i < 250 * k; i++) findIn(w(200), set, m, ["a"]);
+    return Number(process.hrtime.bigint() - t0) / 1e6;
+  };
+  run(1);   // 데우기(JIT)
+  const small = run(1), big = run(8);
+  assert.ok(big < 5000, `큰 쪽 ${Math.round(big)}ms`);
+  assert.ok(big / small < 12, `8배 크기에 ${(big / small).toFixed(1)}배(작은 쪽 ${Math.round(small)}ms, 큰 쪽 ${Math.round(big)}ms)`);
 });
 
 // 시험 문형 상투구(STEMS) 제외, --area, --json
