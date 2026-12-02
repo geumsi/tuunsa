@@ -70,6 +70,8 @@ tools/check-data.js     문제은행 데이터 검사. node tools/check-data.js 
                         id 규칙(영역id_001, _c01 계산, _ox001 OX)과 중복, mc(보기 4개·정답 0~3·choiceNotes 4개), ox(정답 true/false·보기 없음),
                         q·explain, concept·vars·memo·fig 형식, em dash, 보기의 번호 참조(①, "2번 보기")를 검사. 오류가 있으면 종료 코드 1
                         공식 줄이 있는데 vars가 없으면 경고만(종료 코드 0)
+                        vars가 있는데 공식 줄 기호 일부가 vars·용어집으로 풀리지 않으면 오류(부분 누락. 개념 칸은 "$ " 줄만, 계산기 꿀팁은 공식만,
+                        E(·)·Max 같은 함수, Σ·Δ, 영어 낱말, "대안 A" 같은 이름표는 뺀다. 오탐은 check-data.js SYMBOL_SKIP에 더한다)
 tools/overlap.js        원문 대조. node tools/overlap.js <원문 txt 폴더> [data 폴더] [--area 영역id] [--json]
                         공백·구두점을 지우고 원문과 15자 이상 같은 구간을 "문제id, 필드, 원문파일, 겹친 글자"로 찍는다. 겹침이 있으면 종료 코드 1
                         용어집 full·ko, 그림 제목, 법령 조문 표기(자본시장법 제9조, 제5항)는 비교에서 뺀다
